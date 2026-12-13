@@ -61,9 +61,7 @@ Window {
             }
             case 2: { // DOCK_BOTTOM
                 let visibleHeight = Math.max(0, screenGeometry.y + screenGeometry.height - dockGeometry.y)
-                // Keep the bubbles above the floating dock instead of
-                // overlapping its top edge.
-                return Math.min(visibleHeight, dockSize) + 8
+                return Math.min(visibleHeight, dockSize)
             }
             return 0
         }

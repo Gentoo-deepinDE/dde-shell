@@ -1,24 +1,39 @@
-# dde-shell packaging source snapshot
+# DDE Shell
 
-This repository is not the upstream `dde-shell` project.  It is the
-build-ready source snapshot shared by the Gentoo DDE overlay and the Ubuntu
-`ubuntu-deepinde` PPA.
+The `dde-shell` project provides a plugin system that integrates plugins developed based on this plugin system into DDE.
 
-- Upstream: https://github.com/linuxdeepin/dde-shell
-- Version: 6.3.0
-- All overlay patches are already merged:
-  - three-island fashion dock and tray layout;
-  - notification card and bubble layout;
-  - tray popup lifecycle;
-  - dock keep-showing and solid-background behaviour;
-  - Qt 6.10 build fixes (`QuickPrivate`, `DS_LIB`, blur branch).
+## Dependencies
 
-The upstream README is kept as `README.upstream.md` for reference only.
+Check `debian/control` for build-time and runtime dependencies, or use `cmake` to check the missing required dependencies.
 
-Patches are maintained in
-https://github.com/Gentoo-deepinDE/dde-overlay
-(`dde-base/dde-shell/files/`) and must stay rebased on this version.  The
-overlay's ebuild and the Ubuntu package pull this repository's tag directly;
-they do not apply the patch series at build time.
+## Building
 
-Ubuntu packaging: https://github.com/Gentoo-deepinDE/ubuntu-dde
+Regular CMake building steps applies, in short:
+
+```shell
+$ cmake -Bbuild
+$ cmake --build build
+```
+
+After building, a `dde-shell` binary can be found inside the build folder, you can run it
+by `dde-shell -t` to start an example. And you can optionally install it by:
+
+```shell
+$ cmake --install build # only do this if you know what you are doing
+```
+
+A `debian` folder is provided to build the package under the *deepin* linux desktop distribution. To build the package, use the following command:
+
+```shell
+$ sudo apt build-dep . # install build dependencies
+$ dpkg-buildpackage -uc -us -nc -b # build binary package(s)
+```
+
+## Getting Involved
+
+- [Code contribution via GitHub](https://github.com/linuxdeepin/dde-shell/)
+- [Submit bug or suggestions to GitHub Issues or GitHub Discussions](https://github.com/linuxdeepin/developer-center/issues/new/choose)
+
+## License
+
+**dde-shell** is licensed under [GPL-3.0-or-later](LICENSE).

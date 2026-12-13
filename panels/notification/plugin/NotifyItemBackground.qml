@@ -4,20 +4,12 @@
 
 import QtQuick
 import org.deepin.dtk 1.0
-import org.deepin.ds 1.0
 import org.deepin.ds.notification
 
 Control {
     id: control
 
     padding: radius / 2
-
-    function blendColorAlpha(fallback) {
-        var appearance = DS.applet("org.deepin.ds.dde-appearance")
-        if (!appearance || appearance.opacity < 0)
-            return fallback
-        return appearance.opacity
-    }
 
     property int realIndex: 0
     property int radius: 12
@@ -29,10 +21,10 @@ Control {
     property Palette backgroundColor: Palette {
         normal {
             common: ("transparent")
-            crystal: Qt.rgba(240 / 255.0, 240 / 255.0, 240 / 255.0, blendColorAlpha(0.8))
+            crystal: Qt.rgba(240 / 255.0, 240 / 255.0, 240 / 255.0, 1)
         }
         normalDark {
-            crystal: Qt.rgba(24 / 255.0, 24 / 255.0, 24 / 255.0, blendColorAlpha(0.8))
+            crystal: Qt.rgba(24 / 255.0, 24 / 255.0, 24 / 255.0, 1)
         }
     }
     property Palette insideBorderColor: Palette {

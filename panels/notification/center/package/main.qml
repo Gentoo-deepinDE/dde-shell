@@ -190,7 +190,7 @@ Window {
         anchors.fill: parent
         cornerRadius: 0
         blendColor: {
-            if (true) {
+            if (valid) {
                 return DStyle.Style.control.selectColor(undefined,
                                                     Qt.rgba(238 / 255.0, 238 / 255.0, 238 / 255.0, blendColorAlpha(0.8)),
                                                     Qt.rgba(20 / 255, 20 / 255, 20 /255, blendColorAlpha(0.8)))

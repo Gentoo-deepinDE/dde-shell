@@ -70,13 +70,6 @@ Item {
     }
 
     Connections {
-        target: popup.shellSurface
-        function onAboutToDestroy() {
-            popup.close()
-        }
-    }
-
-    Connections {
         target: DockCompositor
         function onPopupCreated(popupSurface) {
             let surfaceId = `${popupSurface.pluginId}::${popupSurface.itemKey}`

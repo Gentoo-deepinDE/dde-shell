@@ -189,11 +189,6 @@ void DockHelper::enterScreen(QScreen *screen)
 
 void DockHelper::leaveScreen()
 {
-    // Keep-showing must not start the hide timer just because the pointer
-    // crossed the dock window edge on X11; hiding is only wanted when a
-    // fullscreen window is active.
-    if (parent()->hideMode() == KeepShowing && !currentActiveWindowFullscreened())
-        return;
     m_hideTimer->start();
 }
 
@@ -218,10 +213,8 @@ void DockHelper::checkNeedHideOrNot()
     bool needHide = false;
     switch (parent()->hideMode()) {
     case KeepShowing: {
-        // Keep the dock visible even when a fullscreen window is active;
-        // the previous fullscreen heuristic hid the dock on X11 immediately
-        // after the pointer entered it.
-        needHide = false;
+        // KeepShow. current activeWindow is fullscreend.
+        needHide = currentActiveWindowFullscreened();
         break;
     }
     case SmartHide: {

@@ -218,7 +218,12 @@ Window {
         Panel.requestClosePopup()
         viewDeactivated()
         hideTimer.stop()
-        MenuHelper.openMenu(dockMenuLoader.item)
+        if (dockMenuLoader.status === Loader.Ready && dockMenuLoader.item) {
+            MenuHelper.openMenu(dockMenuLoader.item)
+        } else {
+            dockMenuLoader.pendingOpen = true
+            dockMenuLoader.active = true
+        }
     }
 
     DLayerShellWindow.anchors: (fashionDock.enabled || modeTransition.transitionActive) && !useFullWidthWindow
@@ -550,7 +555,14 @@ Window {
 
     Loader {
         id: dockMenuLoader
-        active: false
+        active: true
+        property bool pendingOpen: false
+        onLoaded: {
+            if (pendingOpen && item) {
+                pendingOpen = false
+                MenuHelper.openMenu(item)
+            }
+        }
         sourceComponent: LP.Menu {
             id: dockMenu
             MutuallyExclusiveMenu {

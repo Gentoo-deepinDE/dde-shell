@@ -502,8 +502,15 @@ Item {
 
     Loader {
         id: contextMenuLoader
-        active: false
+        active: true
         property bool trashEmpty: true
+        property bool pendingOpen: false
+        onLoaded: {
+            if (pendingOpen && item) {
+                pendingOpen = false
+                MenuHelper.openMenu(item)
+            }
+        }
         sourceComponent: LP.Menu {
             id: contextMenu
             onAboutToHide: Qt.callLater(function() {
@@ -612,8 +619,12 @@ Item {
             return
         }
         contextMenuLoader.trashEmpty = TaskManager.isTrashEmpty()
-        contextMenuLoader.active = true
-        MenuHelper.openMenu(contextMenuLoader.item)
+        if (contextMenuLoader.status === Loader.Ready && contextMenuLoader.item) {
+            MenuHelper.openMenu(contextMenuLoader.item)
+        } else {
+            contextMenuLoader.pendingOpen = true
+            contextMenuLoader.active = true
+        }
     }
 
     MouseArea {

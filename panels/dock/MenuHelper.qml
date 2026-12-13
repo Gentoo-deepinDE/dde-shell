@@ -7,7 +7,7 @@ import QtQuick
 import Qt.labs.platform
 
 Item {
-    property Menu activeMenu: null
+    property var activeMenu: null
     
     signal menuClosed()
     Connections {
@@ -17,14 +17,14 @@ Item {
             menuClosed()
         }
     }
-    function openMenu(menu: Menu) {
+    function openMenu(menu) {
         if (activeMenu) {
             activeMenu.close()
         }
         activeMenu = menu
         menu.open()
     }
-    function closeMenu(menu: Menu) {
+    function closeMenu(menu) {
         menu.close()
     }
     function closeCurrent() {
