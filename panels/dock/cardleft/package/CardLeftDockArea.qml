@@ -21,12 +21,20 @@ AppletDockItem {
     readonly property real taskbarRadius: Panel.rootObject.fashionDock.backgroundRadius
     readonly property real hoverBackgroundRadius: taskbarRadius - hoverInset
     readonly property int adaptiveCardLeftWidth: 150 + Math.max(0, dockSize / 4)
+    readonly property bool dockHovered: Panel.containsMouse
 
     dockOrder: 5
     shouldVisible: fashionMode && pageCount > 0
     readonly property int pageCount: sortedCards.count
     property bool contentHovered: false
     readonly property bool effectiveHovered: rootHoverHandler.hovered || contentHovered
+    // Close the tooltip when the pointer leaves the whole dock.  Tracking the
+    // card surface alone is unreliable on X11 because the plugin surface is a
+    // separate window, but the dock hover is stable.
+    onDockHoveredChanged: {
+        if (!dockHovered)
+            cardToolTip.close()
+    }
 
     // The card the user was looking at is persisted so it can be restored after
     // the dock restarts.  The surface id ("pluginId::itemKey") is stored instead
