@@ -8,7 +8,7 @@ import Qt.labs.platform
 
 Item {
     property var activeMenu: null
-    
+
     signal menuClosed()
     Connections {
         target: activeMenu
@@ -17,15 +17,28 @@ Item {
             menuClosed()
         }
     }
-    function openMenu(menu) {
+
+    // Keep the parameters untyped: Qt 6.12 turns a Loader-created DS.Menu
+    // passed to a `Menu`-typed argument into null, so menu.open() then threw
+    // "Cannot call method 'open' of null".
+    function openMenu(menu, targetItem) {
+        if (!menu || typeof menu.open !== "function")
+            return
         if (activeMenu) {
             activeMenu.close()
         }
         activeMenu = menu
-        menu.open()
+        // A Menu created inside a view delegate has no QObject parent chain
+        // leading to the panel window.  Passing the anchor item lets
+        // QQuickLabsPlatformMenu::findWindow() use its window() directly.
+        if (targetItem)
+            menu.open(targetItem)
+        else
+            menu.open()
     }
     function closeMenu(menu) {
-        menu.close()
+        if (menu && typeof menu.close === "function")
+            menu.close()
     }
     function closeCurrent() {
         if (activeMenu) {

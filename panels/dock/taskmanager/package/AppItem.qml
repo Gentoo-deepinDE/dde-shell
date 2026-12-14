@@ -508,7 +508,7 @@ Item {
         onLoaded: {
             if (pendingOpen && item) {
                 pendingOpen = false
-                MenuHelper.openMenu(item)
+                MenuHelper.openMenu(item, contextMenuAnchor)
             }
         }
         sourceComponent: LP.Menu {
@@ -533,6 +533,15 @@ Item {
                 onObjectRemoved: (index, object) => contextMenu.removeItem(object)
             }
         }
+    }
+
+    // Anchor used only to give the native menu a panel window and a popup
+    // position.  The menu itself lives in contextMenuLoader, outside this item.
+    Item {
+        id: contextMenuAnchor
+        width: 1
+        height: 1
+        visible: false
     }
 
     Timer {
@@ -619,8 +628,11 @@ Item {
             return
         }
         contextMenuLoader.trashEmpty = TaskManager.isTrashEmpty()
+        // The menu lives inside this ListView delegate, so its QObject parent
+        // chain does not reach the dock window.  Use the anchor to give the
+        // native menu a valid transient parent and cursor position.
         if (contextMenuLoader.status === Loader.Ready && contextMenuLoader.item) {
-            MenuHelper.openMenu(contextMenuLoader.item)
+            MenuHelper.openMenu(contextMenuLoader.item, contextMenuAnchor)
         } else {
             contextMenuLoader.pendingOpen = true
             contextMenuLoader.active = true
@@ -651,6 +663,8 @@ Item {
             gesturePolicy: TapHandler.DragThreshold
             onLongPressed: {
                 mouseArea.isTouchLongPressed = true
+                contextMenuAnchor.x = root.width / 2
+                contextMenuAnchor.y = root.height / 2
                 requestAppItemMenu()
             }
         }
@@ -676,6 +690,8 @@ Item {
 
             let index = root.modelIndex;
             if (mouse.button === Qt.RightButton) {
+                contextMenuAnchor.x = mouse.x
+                contextMenuAnchor.y = mouse.y
                 requestAppItemMenu()
             } else {
                 if (root.isFolder) {
