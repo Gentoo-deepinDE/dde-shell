@@ -96,7 +96,10 @@ endif()
 
 add_subdirectory(frame)
 add_subdirectory(shell)
-add_subdirectory(example)
+option(BUILD_EXAMPLES "Build the example plugins" OFF)
+if(BUILD_EXAMPLES)
+    add_subdirectory(example)
+endif()
 add_subdirectory(panels)
 add_subdirectory(applets)
 

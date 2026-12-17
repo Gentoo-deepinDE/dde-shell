@@ -27,6 +27,23 @@ Item {
         toolTip.close()
     }
 
+    property var lastPluginGeometrySurface: null
+    property int lastPluginGeometryX: -2147483647
+    property int lastPluginGeometryY: -2147483647
+    function syncPluginGeometry() {
+        if (!popupMenu.shellSurface)
+            return
+        const x = popupMenu.menuWindow.x
+        const y = popupMenu.menuWindow.y
+        if (lastPluginGeometrySurface === popupMenu.shellSurface
+                && lastPluginGeometryX === x && lastPluginGeometryY === y)
+            return
+        lastPluginGeometrySurface = popupMenu.shellSurface
+        lastPluginGeometryX = x
+        lastPluginGeometryY = y
+        popupMenu.shellSurface.updatePluginGeometry(Qt.rect(x, y, 0, 0))
+    }
+
     function closeTooltip() {
         if (toolTip.toolTipVisible) {
             toolTip.close()
@@ -122,10 +139,13 @@ Item {
                 target: popupMenu.menuWindow
                 enabled: popupMenu.readyBinding
                 function onUpdateGeometryFinished() {
-                    if (!popupMenu.shellSurface)
-                        return
-
-                    popupMenu.shellSurface.updatePluginGeometry(Qt.rect(popupMenu.menuWindow.x, popupMenu.menuWindow.y, 0, 0))
+                    syncPluginGeometry()
+                }
+                function onXChanged() {
+                    syncPluginGeometry()
+                }
+                function onYChanged() {
+                    syncPluginGeometry()
                 }
             }
         }
@@ -150,6 +170,30 @@ Item {
             onSurfaceDestroyed: function () {
                 toolTip.close()
             }
+        }
+    }
+
+    // PluginPopup.aboutToDestroy is the authoritative teardown signal for a
+    // plugin popup.  ShellSurfaceItemProxy.onSurfaceDestroyed is not emitted
+    // for this path, so the hosts would otherwise stay visible with no content.
+    Connections {
+        target: popup.shellSurface
+        function onAboutToDestroy() {
+            popup.close()
+        }
+    }
+
+    Connections {
+        target: popupMenu.shellSurface
+        function onAboutToDestroy() {
+            popupMenu.close()
+        }
+    }
+
+    Connections {
+        target: toolTip.shellSurface
+        function onAboutToDestroy() {
+            toolTip.close()
         }
     }
 

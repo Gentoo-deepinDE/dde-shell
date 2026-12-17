@@ -642,7 +642,7 @@ Item {
     MouseArea {
         Accessible.id: "AppItem_Pane_6"
         id: mouseArea
-        anchors.fill: parent
+        anchors.fill: appItem
         hoverEnabled: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         preventStealing: root.dragEnabled

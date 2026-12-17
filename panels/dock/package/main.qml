@@ -26,6 +26,10 @@ Window {
     // The three-island fashion mode renders the left, center and right
     // areas as three separate floating islands instead of one long pill.
     readonly property bool dockIslandMode: Panel.itemAlignment === dockIslandAlignment
+    // Keep the screen width on the Window: a QtObject has no window and its
+    // attached Screen stays bound to the QScreen that existed at startup, which
+    // reports 0x0 after suspend/VT-switch removes and recreates outputs.
+    readonly property int screenWidth: Screen.width
 
     property alias fashionDock: fashionDockState
     // X11 window moves/resizes are asynchronous to scene rendering. Keep one
@@ -59,7 +63,7 @@ Window {
         dockContent: dockContainer
         contentLayout: gridLayout
         iconContainer: dockCenterPart
-        expandedDockWidth: Screen.width
+        expandedDockWidth: dock.screenWidth
         fashionDockWidth: fashionDock.width
         trailingAreaWidth: dock.dockRightPartSizeWithSpacing
         leftAlignedIconX: gridLayout.itemMargin
@@ -93,7 +97,7 @@ Window {
             if (!enabled)
                 return 1
             const contentWidth = gridLayout.implicitWidth + dockRightPart.implicitWidth + dock.appAreaSideSpacing
-            return Math.max(1, Math.round(Math.min(contentWidth, Screen.width - floatingMargin * 2)))
+            return Math.max(1, Math.round(Math.min(contentWidth, dock.screenWidth - floatingMargin * 2)))
         }
     }
     Binding {
@@ -1332,13 +1336,16 @@ Window {
         })
 
         DockCompositor.dockSize = Qt.binding(function(){
+            // The Wayland window shrinks during animations, but applets keep their full layout size.
+            const scale = Panel.devicePixelRatio
+            const width = Math.round(dockContainer.width * scale)
             // In the three-island fashion mode the clock lives in the lower
             // row of the right island. Tell the datetime plugin a one-row
             // height so it lays the time and date out side by side.
             const height = dock.dockIslandMode
-                ? Math.round(40 * Panel.devicePixelRatio)
-                : Panel.frontendWindowRect.height
-            return Qt.size(Panel.frontendWindowRect.width, height)
+                ? Math.round(40 * scale)
+                : Math.round(dockContainer.height * scale)
+            return Qt.size(width, height)
         })
 
         // 插件需要知道任务栏是否处于时尚模式，例如时间日期插件在时尚模式下

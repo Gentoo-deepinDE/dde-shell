@@ -1,39 +1,18 @@
-# DDE Shell
+# dde-shell
 
-The `dde-shell` project provides a plugin system that integrates plugins developed based on this plugin system into DDE.
+Shared, build-ready source snapshot for the DDE 6.3 desktop.
 
-## Dependencies
+Upstream project: https://github.com/linuxdeepin/dde-shell
+6.3.1 base: https://github.com/Fedora-Remix-DDE/dde-shell (commit bc45065fbc44f42275f02ec1077b50af0dce99ac)
 
-Check `debian/control` for build-time and runtime dependencies, or use `cmake` to check the missing required dependencies.
+This repository is **not** the upstream project page.  It exists so the same
+source tree can be consumed by both targets of this project: the Gentoo
+overlay and the Ubuntu 26.04 packaging.
 
-## Building
+- Gentoo: https://github.com/Gentoo-deepinDE/dde-overlay
+- Ubuntu 26.04: https://github.com/Gentoo-deepinDE/ubuntu-dde
 
-Regular CMake building steps applies, in short:
-
-```shell
-$ cmake -Bbuild
-$ cmake --build build
-```
-
-After building, a `dde-shell` binary can be found inside the build folder, you can run it
-by `dde-shell -t` to start an example. And you can optionally install it by:
-
-```shell
-$ cmake --install build # only do this if you know what you are doing
-```
-
-A `debian` folder is provided to build the package under the *deepin* linux desktop distribution. To build the package, use the following command:
-
-```shell
-$ sudo apt build-dep . # install build dependencies
-$ dpkg-buildpackage -uc -us -nc -b # build binary package(s)
-```
-
-## Getting Involved
-
-- [Code contribution via GitHub](https://github.com/linuxdeepin/dde-shell/)
-- [Submit bug or suggestions to GitHub Issues or GitHub Discussions](https://github.com/linuxdeepin/developer-center/issues/new/choose)
-
-## License
-
-**dde-shell** is licensed under [GPL-3.0-or-later](LICENSE).
+The patches maintained in `dde-overlay` are already merged here, and the tree
+contains no `debian/` directory.  Debian packaging lives in
+`ubuntu-dde/packages/dde-shell/debian/`.  Upstream README files are kept as
+`README.upstream*.md`.

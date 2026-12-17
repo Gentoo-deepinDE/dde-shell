@@ -44,6 +44,22 @@ Item {
 
     PanelMenuWindow {
         id: menuWindow
+        property var lastPluginGeometrySurface: null
+        property int lastPluginGeometryX: -2147483647
+        property int lastPluginGeometryY: -2147483647
+        function syncPluginGeometry() {
+            if (!menu.shellSurface)
+                return
+            const x = menuWindow.x
+            const y = menuWindow.y
+            if (lastPluginGeometrySurface === menu.shellSurface
+                    && lastPluginGeometryX === x && lastPluginGeometryY === y)
+                return
+            lastPluginGeometrySurface = menu.shellSurface
+            lastPluginGeometryX = x
+            lastPluginGeometryY = y
+            menu.shellSurface.updatePluginGeometry(Qt.rect(x, y, 0, 0))
+        }
         onVisibleChanged: function (visible) {
             if (visible) {
                 if (toolTip.toolTipVisible)
@@ -66,11 +82,9 @@ Item {
                 popup.requestActivate()
             })
         }
-        onUpdateGeometryFinished: function () {
-            if (!menu.shellSurface)
-                return
-            menu.shellSurface.updatePluginGeometry(Qt.rect(menu.menuWindow.x, menu.menuWindow.y, 0, 0))
-        }
+        onUpdateGeometryFinished: syncPluginGeometry()
+        onXChanged: syncPluginGeometry()
+        onYChanged: syncPluginGeometry()
     }
     PanelMenu {
         Accessible.id: "SurfacePopup_Menu"
@@ -133,6 +147,20 @@ Item {
         compositor: DockCompositor.compositor
         window: menu.menuWindow
         sizeFollowsWindow: false
+    }
+
+    Connections {
+        target: toolTip.shellSurface
+        function onAboutToDestroy() {
+            toolTip.close()
+        }
+    }
+
+    Connections {
+        target: menu.shellSurface
+        function onAboutToDestroy() {
+            menu.close()
+        }
     }
 
     Connections {

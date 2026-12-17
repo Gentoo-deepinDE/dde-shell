@@ -17,7 +17,6 @@ Item {
             menuClosed()
         }
     }
-
     // Keep the parameters untyped: Qt 6.12 turns a Loader-created DS.Menu
     // passed to a `Menu`-typed argument into null, so menu.open() then threw
     // "Cannot call method 'open' of null".

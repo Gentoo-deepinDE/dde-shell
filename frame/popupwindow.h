@@ -17,18 +17,21 @@ class PopupWindow : public QQuickApplicationWindow
 
 public:
     PopupWindow(QWindow *parent = nullptr);
+    ~PopupWindow() override;
 
     bool x11GrabFocusTransition() const { return m_x11GrabFocusTransition; }
     void setX11KeyboardGrabbed(bool grabbed) { m_x11KeyboardGrabbed = grabbed; }
     Q_INVOKABLE void setWindowGeometry(int px, int py, int pw, int ph);
 
 protected:
+    bool event(QEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
 
 signals:
+    void pointerLeftMenus();
     void x11GrabFocusTransitionChanged();
     void x11FocusOutByGrab();
     void x11FocusInByUngrab();

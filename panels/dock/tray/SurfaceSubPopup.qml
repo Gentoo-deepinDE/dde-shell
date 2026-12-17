@@ -23,6 +23,26 @@ Item {
             id: menuWindow
             objectName: "subMenu"
             mainMenuWindow: Panel.menuWindow
+            onPointerLeftMenus: {
+                if (popup.shellSurface)
+                    popup.shellSurface.close()
+            }
+            property var lastPluginGeometrySurface: null
+            property int lastPluginGeometryX: -2147483647
+            property int lastPluginGeometryY: -2147483647
+            function syncPluginGeometry() {
+                if (!popup.shellSurface)
+                    return
+                const x = menuWindow.x
+                const y = menuWindow.y
+                if (lastPluginGeometrySurface === popup.shellSurface
+                        && lastPluginGeometryX === x && lastPluginGeometryY === y)
+                    return
+                lastPluginGeometrySurface = popup.shellSurface
+                lastPluginGeometryX = x
+                lastPluginGeometryY = y
+                popup.shellSurface.updatePluginGeometry(Qt.rect(x, y, 0, 0))
+            }
             updateGeometryer : function () {
                 if (menuWindow.requestedWidth <= 10 || menuWindow.requestedHeight <= 10) {
                     menuWindow.width = menuWindow.requestedWidth
@@ -44,11 +64,9 @@ Item {
                 let newY = selectValue(yOffset, bounding.top, bounding.bottom - menuWindow.requestedHeight)
                 menuWindow.setWindowGeometry(newX, newY, menuWindow.requestedWidth, menuWindow.requestedHeight)
             }
-            onUpdateGeometryFinished: function () {
-                if (!popup.shellSurface)
-                    return
-                popup.shellSurface.updatePluginGeometry(Qt.rect(popup.menuWindow.x, popup.menuWindow.y, 0, 0))
-            }
+            onUpdateGeometryFinished: syncPluginGeometry()
+            onXChanged: syncPluginGeometry()
+            onYChanged: syncPluginGeometry()
 
             PanelMenu {
                 Accessible.id: "SurfaceSubPopup_Menu_2"
@@ -70,6 +88,13 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    Connections {
+        target: popup.shellSurface
+        function onAboutToDestroy() {
+            popup.close()
         }
     }
 

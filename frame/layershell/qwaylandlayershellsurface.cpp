@@ -11,6 +11,7 @@
 #include <wayland-wlr-layer-shell-unstable-v1-client-protocol.h>
 
 #include <QLoggingCategory>
+#include <QScreen>
 #include <QScopedValueRollback>
 #include <private/qhighdpiscaling_p.h>
 
@@ -31,7 +32,11 @@ QWaylandLayerShellSurface::QWaylandLayerShellSurface(QtWayland::zwlr_layer_shell
     wl_output *output = nullptr;
     if (m_dlayerShellWindow->screenConfiguration() == DLayerShellWindow::ScreenFromQWindow) {
         output = currentOutput();
-        connect(window->window(), &QWindow::screenChanged, this, &QWaylandLayerShellSurface::scheduleRecreate);
+        connect(window->window(), &QWindow::screenChanged, this, &QWaylandLayerShellSurface::handleScreenChanged);
+        connect(window->window(), &QWindow::visibleChanged, this, [this](bool visible) {
+            if (visible && m_recreatePending)
+                scheduleRecreate();
+        });
         if (!output) {
             qCWarning(layershellsurface) << "failed to get screen for wayland";
         }
@@ -76,13 +81,16 @@ QWaylandLayerShellSurface::~QWaylandLayerShellSurface()
 void QWaylandLayerShellSurface::zwlr_layer_surface_v1_closed()
 {
     if (m_dlayerShellWindow && m_dlayerShellWindow->screenConfiguration() == DLayerShellWindow::ScreenFromQWindow) {
-        auto *win = windowHandle();
+        // The compositor dismisses layer surfaces bound to an output when that
+        // output goes away (VT switch, suspend, unplug).  Keep the QWindow
+        // alive and rebind its surface once the replacement output arrives;
+        // closing it here would make the dock disappear permanently on unlock.
+        m_recreatePending = true;
         const auto output = currentOutput();
-        if (win && win->isVisible() && m_output && output && output != m_output) {
-            m_recreateScheduled = false;
-            recreateWindow();
-            return;
+        if (output && output != m_output) {
+            scheduleRecreate();
         }
+        return;
     }
 
     if (m_dlayerShellWindow && m_dlayerShellWindow->closeOnDismissed()) {
@@ -321,49 +329,68 @@ void QWaylandLayerShellSurface::scheduleCommit()
 
 void QWaylandLayerShellSurface::recreateWindow()
 {
-    auto currentWaylandWindow = waylandWindow();
+    auto *currentWaylandWindow = waylandWindow();
     if (!currentWaylandWindow) {
         return;
     }
 
+    QWindow *handle = windowHandle();
+    if (!handle || !handle->isVisible() || !currentOutput()) {
+        // Remember the request and wait until the window is visible on a real
+        // output; visibleChanged/screenChanged will schedule us again.
+        m_recreateScheduled = false;
+        m_recreatePending = true;
+        return;
+    }
+
+    // reset() destroys the platform surface and deletes this shell surface:
+    // do not touch any member after it.  Qt 6.12's reset() also drops the
+    // wl_surface, so it has to be recreated before reinit().
     currentWaylandWindow->reset();
+    currentWaylandWindow->initializeWlSurface();
     QMetaObject::invokeMethod(currentWaylandWindow, &QtWaylandClient::QWaylandWindow::reinit, Qt::QueuedConnection);
 }
 
-void QWaylandLayerShellSurface::flushRecreate()
+void QWaylandLayerShellSurface::handleScreenChanged(QScreen *screen)
 {
-    if (!m_recreateScheduled) {
-        return;
-    }
-
-    m_recreateScheduled = false;
+    Q_UNUSED(screen);
     const auto output = currentOutput();
-    if (!output || output == m_output) {
+    if (!output) {
+        // All outputs disappeared (VT switch, suspend, ...).  The old output
+        // object is going away, so forget its pointer and wait for a real
+        // screen to come back before recreating the layer surface.
+        m_recreatePending = true;
+        m_output = nullptr;
         return;
     }
 
-    recreateWindow();
+    if (m_recreatePending || output != m_output) {
+        scheduleRecreate();
+    }
 }
 
 void QWaylandLayerShellSurface::scheduleRecreate()
 {
-    auto currentWindowHandle = windowHandle();
-    if (!currentWindowHandle) {
+    auto *currentWaylandWindow = waylandWindow();
+    if (!currentWaylandWindow) {
         return;
     }
 
-    const auto output = currentOutput();
-    if (!output) {
-        qCWarning(layershellsurface) << "failed to get screen for wayland";
-        return;
-    }
-
-    if (output == m_output || m_recreateScheduled) {
+    m_recreatePending = true;
+    if (m_recreateScheduled) {
         return;
     }
 
     m_recreateScheduled = true;
-    QMetaObject::invokeMethod(this, &QWaylandLayerShellSurface::flushRecreate, Qt::QueuedConnection);
+    QPointer<QWaylandLayerShellSurface> self(this);
+    // Do not reset the platform window from inside a Wayland callback or a
+    // queued call targeted at this object: reset() deletes this shell surface.
+    QMetaObject::invokeMethod(currentWaylandWindow, [currentWaylandWindow, self]() {
+        auto *surface = qobject_cast<QWaylandLayerShellSurface *>(self.data());
+        if (!surface)
+            return;
+        surface->recreateWindow();
+    }, Qt::QueuedConnection);
 }
 
 void QWaylandLayerShellSurface::attachPopup(QtWaylandClient::QWaylandShellSurface *popup)

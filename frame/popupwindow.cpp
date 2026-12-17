@@ -5,11 +5,65 @@
 #include "popupwindow.h"
 
 #include <xcb/xcb.h>
+#include <QList>
+#include <QPointer>
+#include <QTimer>
 
 DS_BEGIN_NAMESPACE
+
+class MenuPointerTracker : public QObject
+{
+public:
+    static MenuPointerTracker *instance()
+    {
+        static auto *tracker = new MenuPointerTracker;
+        return tracker;
+    }
+
+    void addWindow(PopupWindow *window)
+    {
+        if (!m_windows.contains(window))
+            m_windows.append(window);
+    }
+
+    void removeWindow(PopupWindow *window)
+    {
+        m_windows.removeAll(window);
+    }
+
+    void handleMenuEvent(QEvent::Type type)
+    {
+        if (type == QEvent::Enter) {
+            m_timer.stop();
+        } else if (type == QEvent::Leave && !m_timer.isActive()) {
+            m_timer.start();
+        }
+    }
+
+private:
+    MenuPointerTracker()
+    {
+        m_timer.setSingleShot(true);
+        m_timer.setInterval(100);
+        connect(&m_timer, &QTimer::timeout, this, [this]() {
+            const auto windows = m_windows;
+            for (PopupWindow *window : windows) {
+                if (!window || !window->isVisible())
+                    continue;
+                Q_EMIT window->pointerLeftMenus();
+            }
+        });
+    }
+
+    QList<QPointer<PopupWindow>> m_windows;
+    QTimer m_timer;
+};
+
 PopupWindow::PopupWindow(QWindow *parent)
     : QQuickApplicationWindow(parent)
 {
+    MenuPointerTracker::instance()->addWindow(this);
+
     // minimum size is 1x1 to prevent protocols error on wayland
     setMinimumSize(QSize(1, 1));
 
@@ -31,6 +85,20 @@ PopupWindow::PopupWindow(QWindow *parent)
             setX11GrabFocusTransition(false);
         }
     });
+}
+
+PopupWindow::~PopupWindow()
+{
+    MenuPointerTracker::instance()->removeWindow(this);
+}
+
+bool PopupWindow::event(QEvent *event)
+{
+    if (property("isMenuWindow").toBool()) {
+        if (event->type() == QEvent::Enter || event->type() == QEvent::Leave)
+            MenuPointerTracker::instance()->handleMenuEvent(event->type());
+    }
+    return QQuickApplicationWindow::event(event);
 }
 
 void PopupWindow::setWindowGeometry(int px, int py, int pw, int ph)

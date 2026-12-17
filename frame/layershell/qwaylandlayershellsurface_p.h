@@ -8,6 +8,7 @@
 #include "dlayershellwindow.h"
 
 #include <QPointer>
+#include <QScreen>
 #include <private/qwaylandwindow_p.h>
 #include <qwayland-wlr-layer-shell-unstable-v1.h>
 #include <QtWaylandClient/private/qwaylandshellsurface_p.h>
@@ -53,7 +54,7 @@ private:
     void flushCommit();
     void scheduleCommit();
     void recreateWindow();
-    void flushRecreate();
+    void handleScreenChanged(QScreen *screen);
     void scheduleRecreate();
     void finishResize();
 
@@ -67,6 +68,7 @@ private:
     bool m_interactiveResize = false;
     bool m_commitScheduled = false;
     bool m_recreateScheduled = false;
+    bool m_recreatePending = false;
 };
 
 DS_END_NAMESPACE
