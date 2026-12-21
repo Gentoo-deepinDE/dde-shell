@@ -97,6 +97,7 @@ ds_handle_package_translation(PACKAGE org.deepin.ds.dock)
 
 # sub plugins
 add_subdirectory(cardleft)
+add_subdirectory(cardright)
 add_subdirectory(showdesktop)
 add_subdirectory(taskmanager)
 add_subdirectory(tray)
@@ -144,6 +145,7 @@ qt_add_qml_module(dock-plugin
     AppletItemButton.qml
     AppletItemBackground.qml
     AppletDockItem.qml
+    CardDockItem.qml
     OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/plugins/org/deepin/ds/dock/
 )
 
