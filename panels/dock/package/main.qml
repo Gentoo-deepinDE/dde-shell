@@ -972,7 +972,7 @@ Window {
                         model: DockPartAppletModel {
                             id: dockCenterPartModel
                             leftDockOrder: 10
-                            rightDockOrder: 20
+                            rightDockOrder: 19
                         }
                     }
                 }
