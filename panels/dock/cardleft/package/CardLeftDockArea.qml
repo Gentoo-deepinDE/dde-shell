@@ -24,7 +24,7 @@ AppletDockItem {
     readonly property bool columnLayout: useColumnLayout
 
     dockOrder: 5
-    shouldVisible: fashionMode && pageCount > 0
+    shouldVisible: pageCount > 0
     readonly property int pageCount: sortedCards.count
     property bool contentHovered: false
     readonly property bool effectiveHovered: rootHoverHandler.hovered || contentHovered
