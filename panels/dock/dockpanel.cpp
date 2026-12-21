@@ -6,6 +6,7 @@
 #include "constants.h"
 #include "dockadaptor.h"
 #include "docksettings.h"
+#include "appletitemmodel.h"
 #include "panel.h"
 #include "pluginfactory.h"
 #include "waylanddockhelper.h"
@@ -23,6 +24,9 @@
 #include <QMouseEvent>
 #include <QProcess>
 #include <QQuickItem>
+#include <QAbstractItemModel>
+#include <QLocale>
+#include <algorithm>
 #include <QQuickWindow>
 
 #include <wayland/xdgactivation.h>
@@ -62,6 +66,30 @@ bool isFashionAlignment(ItemAlignment alignment)
     return alignment == ItemAlignment::FashionAlignment
         || alignment == ItemAlignment::DockFashionAlignment;
 }
+
+QString widgetAppletDisplayName(const DS_NAMESPACE::DPluginMetaData &meta)
+{
+    const QString locale = QLocale::system().name();
+    const QString language = locale.section(QLatin1Char('_'), 0, 0);
+    const QStringList candidates = {
+        QStringLiteral("Name[%1]").arg(locale),
+        QStringLiteral("Name[%1]").arg(language),
+        QStringLiteral("Name[zh_CN]"),
+        QStringLiteral("Name"),
+    };
+    for (const QString &key : candidates) {
+        const QString value = meta.value(key).toString().trimmed();
+        if (!value.isEmpty())
+            return value;
+    }
+    return {};
+}
+
+bool isDockWidgetAppletMeta(const DS_NAMESPACE::DPluginMetaData &meta)
+{
+    return meta.value(QStringLiteral("Parent")).toString() == QLatin1String("org.deepin.ds.dock")
+        && !widgetAppletDisplayName(meta).isEmpty();
+}
 }
 
 DockPanel::DockPanel(QObject *parent)
@@ -77,6 +105,11 @@ DockPanel::DockPanel(QObject *parent)
     connect(this, &DockPanel::fashionModeChanged, this, &DockPanel::syncSpotlightTracking);
     connect(this, &DockPanel::hideStateChanged, this, &DockPanel::syncSpotlightTracking);
     connect(this, &DockPanel::rootObjectChanged, this, &DockPanel::syncSpotlightTracking);
+    if (auto *model = appletItemModel()) {
+        connect(model, &QAbstractItemModel::rowsInserted, this, &DockPanel::widgetAppletsChanged);
+        connect(model, &QAbstractItemModel::rowsRemoved, this, &DockPanel::widgetAppletsChanged);
+        connect(model, &QAbstractItemModel::modelReset, this, &DockPanel::widgetAppletsChanged);
+    }
 
     // The org.deepin.dde.Dock1 service name is used as the readiness flag of the
     // Type=dbus systemd unit (dde-shell@DDE.service). It must only be acquired
@@ -450,6 +483,48 @@ void DockPanel::setCardWidgets(const QVariantList &widgets)
     }
     m_cardWidgets = widgets;
     Q_EMIT cardWidgetsChanged();
+}
+
+QVariantList DockPanel::widgetApplets()
+{
+    struct Entry {
+        QString pluginId;
+        QObject *item;
+    };
+    QList<Entry> entries;
+    for (auto *applet : applets()) {
+        if (!applet || !applet->rootObject())
+            continue;
+        const auto meta = applet->pluginMetaData();
+        if (!isDockWidgetAppletMeta(meta))
+            continue;
+        entries.append({meta.pluginId(), applet->rootObject()});
+    }
+    std::sort(entries.begin(), entries.end(), [](const Entry &left, const Entry &right) {
+        return left.pluginId < right.pluginId;
+    });
+
+    QVariantList result;
+    result.reserve(entries.size());
+    for (const auto &entry : entries) {
+        QVariantMap widget;
+        widget.insert(QStringLiteral("key"), QStringLiteral("applet:") + entry.pluginId);
+        widget.insert(QStringLiteral("pluginId"), entry.pluginId);
+        widget.insert(QStringLiteral("item"), QVariant::fromValue(entry.item));
+        result.append(widget);
+    }
+    return result;
+}
+
+bool DockPanel::isManagedWidgetItem(QObject *item) const
+{
+    if (!item)
+        return false;
+    for (auto *applet : applets()) {
+        if (applet && applet->rootObject() == item)
+            return isDockWidgetAppletMeta(applet->pluginMetaData());
+    }
+    return false;
 }
 
 IndicatorStyle DockPanel::indicatorStyle()

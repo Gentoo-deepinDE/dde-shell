@@ -16,6 +16,8 @@ D.SortFilterModel {
     model: Applet.appletItems
 
     filterAcceptsItem: function(item) {
+        if (Panel.isManagedWidgetItem && Panel.isManagedWidgetItem(item.data))
+            return false
         return item.data.dockOrder > leftDockOrder && item.data.dockOrder <= rightDockOrder && (item.data.shouldVisible === undefined || item.data.shouldVisible)
     }
     lessThan: function(leftItem, rightItem) {

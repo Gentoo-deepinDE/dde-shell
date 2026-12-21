@@ -3,6 +3,7 @@
 
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
 import QtQuick.Window 2.15
 import QtWayland.Compositor
 
@@ -11,69 +12,49 @@ import org.deepin.ds.dock 1.0
 import org.deepin.dtk 1.0 as D
 
 AppletDockItem {
-    Accessible.id: "CardDockArea_" + widgetSide + "_Pane"
+    Accessible.id: "DockWidgetCluster_Pane"
     id: root
-
-    // "before" renders card widgets that come before the weather applet in the
-    // saved widget order, "after" renders the rest. Together they let the
-    // weather applet sit at either end or between card widgets.
-    property string widgetSide: "after"
 
     readonly property bool fashionMode: Panel.fashionMode
     readonly property int dockSize: Panel.rootObject.dockSize
     readonly property int hoverInset: 3
     readonly property real taskbarRadius: Panel.rootObject.fashionDock.backgroundRadius
     readonly property real hoverBackgroundRadius: taskbarRadius - hoverInset
-    readonly property int adaptiveCardLeftWidth: 150 + Math.max(0, dockSize / 4)
-    readonly property bool dockHovered: Panel.containsMouse
+    readonly property int cardWidth: 150 + Math.max(0, dockSize / 4)
     readonly property bool columnLayout: useColumnLayout
 
-    // Classic left-aligned docks place weather on the right side next to the
-    // tray; centered/fashion docks keep weather at the end of the left part.
-    // The two card areas sit on either side of the weather applet accordingly.
+    // The widget cluster is a single dock item. It lives in the right side
+    // near the tray in classic left-aligned docks and in the left island in
+    // centered/fashion docks; its internal order is driven by Widgets_Order.
     readonly property bool classicLeftLayout: Panel.itemAlignment === Dock.LeftAlignment
-    dockOrder: classicLeftLayout ? (widgetSide === "before" ? 20 : 22)
-                                 : (widgetSide === "before" ? 5 : 11)
+    dockOrder: classicLeftLayout ? 21 : 5
     shouldVisible: pageCount > 0
-    readonly property int pageCount: sortedCards.count
-    property bool contentHovered: false
-    readonly property bool effectiveHovered: rootHoverHandler.hovered || contentHovered
+    readonly property int pageCount: sortedWidgets.count
+    readonly property real effectiveHovered: rootHoverHandler.hovered
     property bool modelChanging: false
-
-    // Close the tooltip when the pointer leaves the whole dock.  Tracking the
-    // card surface alone is unreliable on X11 because the plugin surface is a
-    // separate window, but the dock hover is stable.
-    onDockHoveredChanged: {
-        if (!dockHovered)
-            cardToolTip.close()
-    }
-
     readonly property int sourceCount: DockCompositor.cardPluginSurfaces.count
 
     visible: shouldVisible
-    implicitWidth: columnLayout ? adaptiveCardLeftWidth : pageCount * adaptiveCardLeftWidth
-    implicitHeight: columnLayout ? pageCount * adaptiveCardLeftWidth : dockSize
+    implicitWidth: columnLayout ? cardWidth : Math.max(1, itemsLayout.implicitWidth)
+    implicitHeight: columnLayout ? Math.max(1, itemsLayout.implicitHeight) : dockSize
     clip: true
 
-    function updateContentHovered() {
-        let hovered = false
-        for (let i = 0; i < sortedCards.count; ++i) {
-            const host = sortedCards.get(i).host
-            if (host && host.surfaceHovered) {
-                hovered = true
-                break
-            }
+    HoverHandler {
+        id: rootHoverHandler
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
+    }
+
+    // Close the tooltip when the pointer leaves the whole dock. Tracking the
+    // card surface alone is unreliable on X11 because the plugin surface is a
+    // separate window, but the dock hover is stable.
+    Connections {
+        target: Panel
+        function onContainsMouseChanged() {
+            if (!Panel.containsMouse)
+                cardToolTip.close()
         }
-        contentHovered = hovered
     }
 
-    function surfaceIdOf(surface) {
-        return surface ? `${surface.pluginId}::${surface.itemKey}` : ""
-    }
-
-    // Publish every available card surface to the dock backend so the Control
-    // Center can list widget plugins and toggle them independently. Both card
-    // areas compute the same full sorted list; DockPanel deduplicates it.
     function updateCardWidgets() {
         const descriptors = []
         const seen = ({})
@@ -112,91 +93,141 @@ AppletDockItem {
         return index >= 0 ? index : Number.MAX_VALUE
     }
 
-    function isBeforeWeather(itemKey) {
-        const order = Panel.widgetsOrder || []
-        if (order.length === 0)
-            return false
-        const weatherIndex = order.indexOf("applet:org.deepin.ds.weather")
-        if (weatherIndex < 0)
-            return false
-        const cardIndex = order.indexOf(itemKey)
-        return cardIndex >= 0 && cardIndex < weatherIndex
+    function visibleWidgetApplets() {
+        const applets = Panel.widgetApplets || []
+        const result = []
+        for (let i = 0; i < applets.length; ++i) {
+            const entry = applets[i]
+            if (!entry || !entry.key || !entry.item)
+                continue
+            if (entry.item.shouldVisible === false)
+                continue
+            result.push(entry)
+        }
+        return result
     }
 
-    function ownsSurface(surface) {
-        if (!surface)
-            return false
-        const surfaceId = `${surface.pluginId}::${surface.itemKey}`
-        for (let i = 0; i < sortedCards.count; ++i) {
-            const card = sortedCards.get(i).shellSurface
-            if (card && `${card.pluginId}::${card.itemKey}` === surfaceId)
+    // Build the ordered list of visible dock widgets: named child applets
+    // (for example weather) and card surfaces share one ordering model.
+    function desiredWidgets() {
+        const order = Panel.widgetsOrder || []
+        const applets = visibleWidgetApplets()
+        const visibility = Panel.widgetsVisible || ({})
+        const source = DockCompositor.cardPluginSurfaces
+        const cards = []
+        const seenCards = ({})
+
+        for (let i = 0; i < source.count; ++i) {
+            const surface = source.get(i).shellSurface
+            if (!surface || !surface.itemKey || seenCards[surface.itemKey])
+                continue
+            seenCards[surface.itemKey] = true
+            if (visibility[surface.itemKey] === false)
+                continue
+            cards.push({
+                surface: surface,
+                order: surface.cardOrder,
+                created: i
+            })
+        }
+        cards.sort((a, b) => a.order - b.order || a.created - b.created)
+
+        const entries = []
+        const seenKeys = ({})
+        let fallback = 0
+        function addEntry(kind, itemKey, surface, appletItem) {
+            if (!itemKey || seenKeys[itemKey])
+                return
+            seenKeys[itemKey] = true
+            entries.push({
+                kind: kind,
+                itemKey: itemKey,
+                shellSurface: surface || null,
+                appletItem: appletItem || null,
+                userRank: order.indexOf(itemKey),
+                fallback: fallback++
+            })
+        }
+
+        for (let a = 0; a < applets.length; ++a)
+            addEntry("applet", applets[a].key, null, applets[a].item)
+        for (let c = 0; c < cards.length; ++c)
+            addEntry("card", cards[c].surface.itemKey, cards[c].surface, null)
+
+        entries.sort((a, b) => {
+            if (a.userRank !== b.userRank) {
+                if (a.userRank < 0)
+                    return 1
+                if (b.userRank < 0)
+                    return -1
+                return a.userRank - b.userRank
+            }
+            return a.fallback - b.fallback
+        })
+        return entries
+    }
+
+    function hasDesiredEntry(entries, itemKey, kind) {
+        for (let i = 0; i < entries.length; ++i) {
+            if (entries[i].itemKey === itemKey && entries[i].kind === kind)
                 return true
         }
         return false
     }
 
-    // Cards follow the user-defined widget order first, then the order their
-    // plugin reports, ascending. Hidden widgets stay alive in the compositor
-    // but are omitted from the visible row.
-    function desiredSurfaces() {
-        const source = DockCompositor.cardPluginSurfaces
-        const visibility = Panel.widgetsVisible || ({})
-        const cards = []
-
-        for (let i = 0; i < source.count; ++i) {
-            const surface = source.get(i).shellSurface
-            if (!surface)
-                continue
-            if (visibility[surface.itemKey] === false)
-                continue
-            if ((widgetSide === "before") !== isBeforeWeather(surface.itemKey))
-                continue
-            cards.push({
-                surface: surface,
-                pageIndex: i,
-                userRank: widgetOrderRank(surface.itemKey),
-                order: surface.cardOrder,
-                created: i
-            })
-        }
-
-        cards.sort((a, b) => {
-            if (a.userRank !== b.userRank)
-                return a.userRank < b.userRank ? -1 : 1
-            return a.order - b.order || a.created - b.created
-        })
-        return cards.map(entry => entry.surface)
-    }
-
-    function syncSortedCards() {
+    function syncSortedWidgets() {
         modelChanging = true
-        const desired = desiredSurfaces()
+        const desired = desiredWidgets()
 
-        for (let i = sortedCards.count - 1; i >= 0; --i) {
-            if (desired.indexOf(sortedCards.get(i).shellSurface) < 0) {
-                sortedCards.remove(i)
-            }
+        for (let i = sortedWidgets.count - 1; i >= 0; --i) {
+            const item = sortedWidgets.get(i)
+            if (!hasDesiredEntry(desired, item.itemKey, item.kind))
+                sortedWidgets.remove(i)
         }
 
         for (let target = 0; target < desired.length; ++target) {
-            const surface = desired[target]
+            const want = desired[target]
             let current = -1
-            for (let i = target; i < sortedCards.count; ++i) {
-                if (sortedCards.get(i).shellSurface === surface) {
+            for (let i = target; i < sortedWidgets.count; ++i) {
+                const item = sortedWidgets.get(i)
+                if (item.itemKey === want.itemKey && item.kind === want.kind) {
                     current = i
                     break
                 }
             }
 
             if (current < 0) {
-                sortedCards.insert(target, { shellSurface: surface })
-            } else if (current !== target) {
-                sortedCards.move(current, target, 1)
+                sortedWidgets.insert(target, {
+                    itemKey: want.itemKey,
+                    kind: want.kind,
+                    shellSurface: want.shellSurface,
+                    appletItem: want.appletItem
+                })
+            } else {
+                if (current !== target)
+                    sortedWidgets.move(current, target, 1)
+                const item = sortedWidgets.get(target)
+                if (want.shellSurface && item.shellSurface !== want.shellSurface)
+                    sortedWidgets.setProperty(target, "shellSurface", want.shellSurface)
+                if (want.appletItem && item.appletItem !== want.appletItem)
+                    sortedWidgets.setProperty(target, "appletItem", want.appletItem)
             }
         }
 
         modelChanging = false
-        updateContentHovered()
+    }
+
+    function ownsSurface(surface) {
+        if (!surface)
+            return false
+        const surfaceId = `${surface.pluginId}::${surface.itemKey}`
+        for (let i = 0; i < sortedWidgets.count; ++i) {
+            const item = sortedWidgets.get(i)
+            const card = item.shellSurface
+            if (item.kind === "card" && card && `${card.pluginId}::${card.itemKey}` === surfaceId)
+                return true
+        }
+        return false
     }
 
     onSourceCountChanged: {
@@ -209,9 +240,8 @@ AppletDockItem {
         syncTimer.restart()
     }
 
-    // Sorted view of DockCompositor.cardPluginSurfaces, see syncSortedCards().
     ListModel {
-        id: sortedCards
+        id: sortedWidgets
     }
 
     Timer {
@@ -219,7 +249,7 @@ AppletDockItem {
 
         interval: 50
         repeat: false
-        onTriggered: root.syncSortedCards()
+        onTriggered: root.syncSortedWidgets()
     }
 
     Connections {
@@ -242,16 +272,15 @@ AppletDockItem {
             root.modelChanging = true
             syncTimer.restart()
         }
-    }
-
-    HoverHandler {
-        id: rootHoverHandler
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
+        function onWidgetAppletsChanged() {
+            root.modelChanging = true
+            syncTimer.restart()
+        }
     }
 
     AppletItemBackground {
         id: hoverBackground
-        Accessible.id: "CardDockArea_" + widgetSide + "_Pane_2"
+        Accessible.id: "DockWidgetCluster_Pane_2"
         x: root.hoverInset
         y: root.hoverInset
         width: parent.width - root.hoverInset
@@ -269,27 +298,25 @@ AppletDockItem {
         }
     }
 
-    Grid {
-        id: cardsLayout
+    GridLayout {
+        id: itemsLayout
         anchors.fill: parent
-        columns: root.columnLayout ? 1 : Math.max(1, sortedCards.count)
-        rows: root.columnLayout ? Math.max(1, sortedCards.count) : 1
+        columns: root.columnLayout ? 1 : Math.max(1, sortedWidgets.count)
+        rows: root.columnLayout ? Math.max(1, sortedWidgets.count) : 1
+        columnSpacing: 0
+        rowSpacing: 0
 
         Repeater {
-            model: sortedCards
+            model: sortedWidgets
 
             delegate: Item {
-                id: surfaceHost
+                id: widgetHost
 
-                width: root.columnLayout ? cardsLayout.width : root.adaptiveCardLeftWidth
-                height: root.columnLayout ? root.adaptiveCardLeftWidth : cardsLayout.height
-                clip: true
-
-                property var plugin: model.shellSurface
-                property Item surfaceItem: surfaceProxy
-                readonly property bool surfaceHovered: surfaceProxy.hovered
+                readonly property bool isCard: model.kind === "card"
+                readonly property var plugin: model.shellSurface
+                readonly property var appletItem: model.appletItem
                 readonly property point windowPosition: {
-                    let item = surfaceHost
+                    let item = widgetHost
                     let x = 0, y = 0
                     while (item.parent) {
                         x += item.x
@@ -299,52 +326,67 @@ AppletDockItem {
                     return Qt.point(x, y)
                 }
 
-                function updateSurfaceGeometry() {
-                    if (!plugin || !surfaceHost.visible || !surfaceHost.Window.window) {
-                        return
-                    }
+                Layout.preferredWidth: root.columnLayout ? root.cardWidth
+                    : (isCard ? root.cardWidth
+                              : Math.max(1, appletItem && appletItem.implicitWidth
+                                            ? appletItem.implicitWidth : root.cardWidth))
+                Layout.preferredHeight: root.columnLayout
+                    ? (isCard ? root.cardWidth
+                              : Math.max(1, appletItem && appletItem.implicitHeight
+                                            ? appletItem.implicitHeight : root.cardWidth))
+                    : root.dockSize
+                Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+                clip: isCard
 
+                function updateSurfaceGeometry() {
+                    if (!isCard || !plugin || !widgetHost.visible || !widgetHost.Window.window)
+                        return
                     plugin.updatePluginGeometry(Qt.rect(Math.round(windowPosition.x),
                                                         Math.round(windowPosition.y),
                                                         Math.round(width),
                                                         Math.round(height)))
-                    const globalPosition = surfaceHost.mapToGlobal(0, 0)
+                    const globalPosition = widgetHost.mapToGlobal(0, 0)
                     plugin.setGlobalPos(Qt.point(Math.round(globalPosition.x),
                                                  Math.round(globalPosition.y)))
                     surfaceProxy.fixPosition()
                 }
 
-                function updateAnimation() {
-                    surfaceHost.updateSurfaceGeometry()
+                Component.onCompleted: {
+                    if (isCard)
+                        Qt.callLater(updateSurfaceGeometry)
                 }
+                onVisibleChanged: if (isCard) Qt.callLater(updateSurfaceGeometry)
+                onWindowPositionChanged: if (isCard) Qt.callLater(updateSurfaceGeometry)
+                onWidthChanged: if (isCard) Qt.callLater(updateSurfaceGeometry)
+                onHeightChanged: if (isCard) Qt.callLater(updateSurfaceGeometry)
 
-                Component.onCompleted: updateSurfaceGeometry()
-                onVisibleChanged: {
-                    Qt.callLater(surfaceHost.updateSurfaceGeometry)
-                    root.updateContentHovered()
-                }
-                onWindowPositionChanged: Qt.callLater(surfaceHost.updateSurfaceGeometry)
-                onWidthChanged: Qt.callLater(surfaceHost.updateSurfaceGeometry)
-                onHeightChanged: Qt.callLater(surfaceHost.updateSurfaceGeometry)
-                onSurfaceHoveredChanged: {
-                    if (surfaceHovered) {
-                        updateSurfaceGeometry()
+                Control {
+                    id: appletControl
+                    anchors.fill: parent
+                    visible: !widgetHost.isCard
+                    padding: 0
+                    contentItem: widgetHost.isCard ? null : widgetHost.appletItem
+
+                    function adoptContent() {
+                        if (contentItem)
+                            contentItem.parent = this
                     }
-                    root.updateContentHovered()
+                    onContentItemChanged: adoptContent()
+                    Component.onCompleted: adoptContent()
                 }
 
                 ShellSurfaceItemProxy {
-                    Accessible.id: "CardDockArea_" + widgetSide + "_Pane_3"
                     id: surfaceProxy
-                    readonly property size committedSize: shellSurfaceItem.surface && hasSurfaceContent
+                    visible: widgetHost.isCard
+                    readonly property size committedSize: visible && shellSurfaceItem.surface && hasSurfaceContent
                         ? shellSurfaceItem.surface.destinationSize : Qt.size(parent.width, parent.height)
                     width: committedSize.width
                     height: committedSize.height
-                    shellSurface: surfaceHost.plugin
+                    shellSurface: widgetHost.isCard ? widgetHost.plugin : null
                 }
 
                 Connections {
-                    target: surfaceHost.plugin
+                    target: widgetHost.isCard ? widgetHost.plugin : null
                     ignoreUnknownSignals: true
 
                     function onCardOrderChanged() {
@@ -352,8 +394,6 @@ AppletDockItem {
                         syncTimer.restart()
                     }
                 }
-
-                Component.onDestruction: Qt.callLater(root.updateContentHovered)
             }
         }
     }
@@ -368,6 +408,10 @@ AppletDockItem {
                 return
             }
 
+            const surfaceId = `${popupSurface.pluginId}::${popupSurface.itemKey}`
+            if (!DockCompositor.findSurfaceFromModel(DockCompositor.cardPluginSurfaces, surfaceId)) {
+                return
+            }
             if (!root.ownsSurface(popupSurface))
                 return
 
@@ -393,8 +437,6 @@ AppletDockItem {
         }
     }
 
-    // The popups belong to the currently hovered card, hide them as soon as
-    // the whole card area goes away.
     onShouldVisibleChanged: {
         if (!shouldVisible) {
             cardToolTip.close()
@@ -403,11 +445,11 @@ AppletDockItem {
     }
 
     // Card surfaces are not tray items, so their popups are not routed by the
-    // tray's per-item handlers and have to be shown here.  Both the tooltip and
+    // tray's per-item handlers and have to be shown here. Both the tooltip and
     // the menu reuse the shared panel windows, whose WaylandOutputs are set up
     // by the tray applet.
     PanelToolTip {
-        Accessible.id: "CardDockArea_" + widgetSide + "_Pane_4"
+        Accessible.id: "DockWidgetCluster_Pane_4"
         id: cardToolTip
         showDelay: 0
 
@@ -417,7 +459,7 @@ AppletDockItem {
         toolTipY: DockPanelPositioner.y
 
         ShellSurfaceItemProxy {
-            Accessible.id: "CardDockArea_" + widgetSide + "_Pane_5"
+            Accessible.id: "DockWidgetCluster_Pane_5"
             id: cardToolTipContent
 
             anchors.centerIn: parent
@@ -427,7 +469,7 @@ AppletDockItem {
     }
 
     PanelMenu {
-        Accessible.id: "CardDockArea_" + widgetSide + "_Menu"
+        Accessible.id: "DockWidgetCluster_Menu"
         id: cardMenu
 
         property alias shellSurface: cardMenuContent.shellSurface
@@ -441,7 +483,7 @@ AppletDockItem {
             anchors.fill: parent
 
             ShellSurfaceItemProxy {
-                Accessible.id: "CardDockArea_" + widgetSide + "_Pane_6"
+                Accessible.id: "DockWidgetCluster_Pane_6"
                 id: cardMenuContent
 
                 anchors.centerIn: parent

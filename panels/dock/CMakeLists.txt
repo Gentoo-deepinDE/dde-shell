@@ -97,7 +97,6 @@ ds_handle_package_translation(PACKAGE org.deepin.ds.dock)
 
 # sub plugins
 add_subdirectory(cardleft)
-add_subdirectory(cardright)
 add_subdirectory(showdesktop)
 add_subdirectory(taskmanager)
 add_subdirectory(tray)

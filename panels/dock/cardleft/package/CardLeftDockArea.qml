@@ -4,6 +4,4 @@
 import QtQuick
 import org.deepin.ds.dock 1.0
 
-CardDockItem {
-    widgetSide: "before"
-}
+CardDockItem {}

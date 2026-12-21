@@ -905,7 +905,7 @@ Window {
                         model: DockPartAppletModel {
                             id: dockLeftPartModel
                             leftDockOrder: 0
-                            rightDockOrder: 11
+                            rightDockOrder: 10
                         }
                     }
                 }
@@ -971,8 +971,8 @@ Window {
                         spacing: dock.itemSpacing
                         model: DockPartAppletModel {
                             id: dockCenterPartModel
-                            leftDockOrder: 11
-                            rightDockOrder: 19
+                            leftDockOrder: 10
+                            rightDockOrder: 20
                         }
                     }
                 }
@@ -1011,7 +1011,7 @@ Window {
                     useColumnLayout: dock.useColumnLayout
                     model: DockPartAppletModel {
                         id: dockRightPartModel
-                        leftDockOrder: 19
+                        leftDockOrder: 20
                         rightDockOrder: 30
                     }
                 }
