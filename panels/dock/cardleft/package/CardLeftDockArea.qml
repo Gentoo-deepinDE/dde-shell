@@ -23,7 +23,13 @@ AppletDockItem {
     readonly property bool dockHovered: Panel.containsMouse
     readonly property bool columnLayout: useColumnLayout
 
-    dockOrder: 5
+    // Follow the widget group side: classic left-aligned docks place weather
+    // on the right side next to the tray, while centered/fashion docks keep it
+    // on the left. Keep card widgets with the weather widget in both layouts;
+    // order 22 sits immediately after the weather applet (order 21) and before
+    // the tray (order 25).
+    readonly property bool classicLeftLayout: Panel.itemAlignment === Dock.LeftAlignment
+    dockOrder: classicLeftLayout ? 22 : 5
     shouldVisible: pageCount > 0
     readonly property int pageCount: sortedCards.count
     property bool contentHovered: false
