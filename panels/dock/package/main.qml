@@ -1011,7 +1011,7 @@ Window {
                     useColumnLayout: dock.useColumnLayout
                     model: DockPartAppletModel {
                         id: dockRightPartModel
-                        leftDockOrder: 20
+                        leftDockOrder: 19
                         rightDockOrder: 30
                     }
                 }

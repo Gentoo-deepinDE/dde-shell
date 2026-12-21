@@ -16,6 +16,8 @@
 #include <QFile>
 #include <QLocale>
 #include <QSet>
+#include <algorithm>
+#include <limits>
 #include <DConfig>
 
 #ifdef HAVE_DDE_API_EVENTLOGGER
@@ -63,6 +65,7 @@ DockDBusProxy::DockDBusProxy(DockPanel* parent)
     });
     connect(parent, &DockPanel::cardWidgetsChanged, this, &DockDBusProxy::widgetsChanged);
     connect(DockSettings::instance(), &DockSettings::widgetsVisibleChanged, this, &DockDBusProxy::widgetsChanged);
+    connect(DockSettings::instance(), &DockSettings::widgetsOrderChanged, this, &DockDBusProxy::widgetsChanged);
 
     for (auto *dockApplet : dockApplets(parent)) {
         connect(dockApplet, &DS_NAMESPACE::DAppletDock::supportedChanged, this, [this]() {
@@ -370,6 +373,19 @@ DockItemInfos DockDBusProxy::widgets()
         infos.append(info);
     }
 
+    const QStringList order = DockSettings::instance()->widgetsOrder();
+    if (!order.isEmpty()) {
+        QHash<QString, int> ranks;
+        for (int i = 0; i < order.size(); ++i) {
+            ranks.insert(order.at(i), i);
+        }
+        std::stable_sort(infos.begin(), infos.end(), [&ranks](const DockItemInfo &left, const DockItemInfo &right) {
+            const int leftRank = ranks.value(left.itemKey, std::numeric_limits<int>::max());
+            const int rightRank = ranks.value(right.itemKey, std::numeric_limits<int>::max());
+            return leftRank < rightRank;
+        });
+    }
+
     return infos;
 }
 
@@ -387,6 +403,19 @@ void DockDBusProxy::setWidgetVisible(const QString &itemKey, bool visible)
     QVariantMap widgetsVisible = DockSettings::instance()->widgetsVisible();
     widgetsVisible.insert(itemKey, visible);
     DockSettings::instance()->setWidgetsVisible(widgetsVisible);
+}
+
+void DockDBusProxy::setWidgetOrder(const QStringList &itemKeys)
+{
+    QStringList order;
+    order.reserve(itemKeys.size());
+    for (const QString &key : itemKeys) {
+        const QString trimmed = key.trimmed();
+        if (!trimmed.isEmpty() && !order.contains(trimmed)) {
+            order.append(trimmed);
+        }
+    }
+    DockSettings::instance()->setWidgetsOrder(order);
 }
 
 DockItemInfos DockDBusProxy::plugins()

@@ -25,11 +25,15 @@ AppletDockItem {
 
     // Follow the widget group side: classic left-aligned docks place weather
     // on the right side next to the tray, while centered/fashion docks keep it
-    // on the left. Keep card widgets with the weather widget in both layouts;
-    // order 22 sits immediately after the weather applet (order 21) and before
-    // the tray (order 25).
+    // on the left. Keep card widgets next to the weather widget; in classic
+    // layout the widget order decides whether the cards sit before (order 20)
+    // or after (order 22) the weather applet (order 21).
     readonly property bool classicLeftLayout: Panel.itemAlignment === Dock.LeftAlignment
-    dockOrder: classicLeftLayout ? 22 : 5
+    readonly property bool weatherFirst: {
+        const order = Panel.widgetsOrder || []
+        return order.indexOf("applet:org.deepin.ds.weather") <= 0
+    }
+    dockOrder: classicLeftLayout ? (weatherFirst ? 22 : 20) : 5
     shouldVisible: pageCount > 0
     readonly property int pageCount: sortedCards.count
     property bool contentHovered: false
@@ -70,25 +74,46 @@ AppletDockItem {
     // Publish every available card surface to the dock backend so the Control
     // Center can list widget plugins and toggle them independently.
     function updateCardWidgets() {
-        const widgets = []
+        const descriptors = []
         const seen = ({})
         for (let i = 0; i < DockCompositor.cardPluginSurfaces.count; ++i) {
             const surface = DockCompositor.cardPluginSurfaces.get(i).shellSurface
             if (!surface || !surface.itemKey || seen[surface.itemKey])
                 continue
             seen[surface.itemKey] = true
-            widgets.push({
+            descriptors.push({
+                surface: surface,
+                userRank: widgetOrderRank(surface.itemKey),
+                order: surface.cardOrder,
+                created: i
+            })
+        }
+        descriptors.sort((a, b) => {
+            if (a.userRank !== b.userRank)
+                return a.userRank < b.userRank ? -1 : 1
+            return a.order - b.order || a.created - b.created
+        })
+        const widgets = descriptors.map(entry => {
+            const surface = entry.surface
+            return {
                 pluginId: surface.pluginId || "",
                 itemKey: surface.itemKey,
                 displayName: surface.displayName || surface.pluginId || surface.itemKey,
                 dccIcon: surface.dccIcon || ""
-            })
-        }
+            }
+        })
         Panel.setCardWidgets(widgets)
     }
 
-    // Cards are sorted by the order their plugin reports, ascending. Hidden
-    // widgets stay alive in the compositor but are omitted from the visible row.
+    function widgetOrderRank(itemKey) {
+        const order = Panel.widgetsOrder || []
+        const index = order.indexOf(itemKey)
+        return index >= 0 ? index : Number.MAX_VALUE
+    }
+
+    // Cards follow the user-defined widget order first, then the order their
+    // plugin reports, ascending. Hidden widgets stay alive in the compositor
+    // but are omitted from the visible row.
     function desiredSurfaces() {
         const source = DockCompositor.cardPluginSurfaces
         const visibility = Panel.widgetsVisible || ({})
@@ -100,10 +125,20 @@ AppletDockItem {
                 continue
             if (visibility[surface.itemKey] === false)
                 continue
-            cards.push({ surface: surface, order: surface.cardOrder, created: i })
+            cards.push({
+                surface: surface,
+                pageIndex: i,
+                userRank: widgetOrderRank(surface.itemKey),
+                order: surface.cardOrder,
+                created: i
+            })
         }
 
-        cards.sort((a, b) => a.order - b.order || a.created - b.created)
+        cards.sort((a, b) => {
+            if (a.userRank !== b.userRank)
+                return a.userRank < b.userRank ? -1 : 1
+            return a.order - b.order || a.created - b.created
+        })
         return cards.map(entry => entry.surface)
     }
 
@@ -173,6 +208,10 @@ AppletDockItem {
     Connections {
         target: Panel
         function onWidgetsVisibleChanged() {
+            root.modelChanging = true
+            syncTimer.restart()
+        }
+        function onWidgetsOrderChanged() {
             root.modelChanging = true
             syncTimer.restart()
         }

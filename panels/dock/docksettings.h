@@ -27,6 +27,7 @@ class DockSettings : public QObject
     Q_PROPERTY(IndicatorStyle indicatorStyle READ indicatorStyle WRITE setIndicatorStyle NOTIFY indicatorStyleChanged FINAL)
     Q_PROPERTY(QVariantMap pluginsVisible READ pluginsVisible WRITE setPluginsVisible NOTIFY pluginsVisibleChanged FINAL)
     Q_PROPERTY(QVariantMap widgetsVisible READ widgetsVisible WRITE setWidgetsVisible NOTIFY widgetsVisibleChanged FINAL)
+    Q_PROPERTY(QStringList widgetsOrder READ widgetsOrder WRITE setWidgetsOrder NOTIFY widgetsOrderChanged FINAL)
     Q_PROPERTY(QString cardCurrent READ cardCurrent WRITE setCardCurrent NOTIFY cardCurrentChanged FINAL)
     Q_PROPERTY(bool showInPrimary READ showInPrimary WRITE setShowInPrimary NOTIFY showInPrimaryChanged FINAL)
     Q_PROPERTY(bool locked READ locked WRITE setLocked NOTIFY lockedChanged FINAL)
@@ -43,6 +44,7 @@ public:
     IndicatorStyle indicatorStyle();
     QVariantMap pluginsVisible();
     QVariantMap widgetsVisible();
+    QStringList widgetsOrder();
     QString cardCurrent() const;
     bool showInPrimary() const;
     bool locked() const;
@@ -57,6 +59,7 @@ public:
     void setIndicatorStyle(const IndicatorStyle& style);
     void setPluginsVisible(const QVariantMap & pluginsVisible);
     void setWidgetsVisible(const QVariantMap & widgetsVisible);
+    void setWidgetsOrder(const QStringList &widgetsOrder);
     void setCardCurrent(const QString &cardCurrent);
     void setShowInPrimary(bool newShowInPrimary);
     void setLocked(bool newLocked);
@@ -85,6 +88,7 @@ Q_SIGNALS:
     void indicatorStyleChanged(IndicatorStyle style);
     void pluginsVisibleChanged(const QVariantMap &pluginsVisible);
     void widgetsVisibleChanged(const QVariantMap &widgetsVisible);
+    void widgetsOrderChanged(const QStringList &widgetsOrder);
     void cardCurrentChanged(const QString &cardCurrent);
 
     void showInPrimaryChanged(bool showInPrimary);
@@ -107,6 +111,7 @@ private:
     IndicatorStyle m_style;
     QVariantMap m_pluginsVisible;
     QVariantMap m_widgetsVisible;
+    QStringList m_widgetsOrder;
     QString m_cardCurrent;
     bool m_showInPrimary;
     bool m_locked;

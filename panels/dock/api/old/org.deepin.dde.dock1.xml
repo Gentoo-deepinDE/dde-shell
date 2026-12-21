@@ -25,6 +25,9 @@
             <arg name="itemKey" type="s" direction="in"/>
             <arg name="visible" type="b" direction="in"/>
         </method>
+        <method name="setWidgetOrder">
+            <arg name="itemKeys" type="as" direction="in"/>
+        </method>
         <method name="resizeDock">
             <arg name="offset" type="i" direction="in"/>
             <arg name="dragging" type="b" direction="in"/>

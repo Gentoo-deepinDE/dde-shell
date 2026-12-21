@@ -209,6 +209,7 @@ bool DockPanel::init()
     });
     connect(SETTINGS, &DockSettings::cardCurrentChanged, this, &DockPanel::cardCurrentChanged);
     connect(SETTINGS, &DockSettings::widgetsVisibleChanged, this, &DockPanel::widgetsVisibleChanged);
+    connect(SETTINGS, &DockSettings::widgetsOrderChanged, this, &DockPanel::widgetsOrderChanged);
 
     connect(SETTINGS, &DockSettings::dockSizeChanged, this, [this, dockDaemonAdaptor](){
         Q_EMIT dockDaemonAdaptor->WindowSizeEfficientChanged(dockSize());
@@ -430,6 +431,11 @@ void DockPanel::setCardCurrent(const QString &cardCurrent)
 QVariantMap DockPanel::widgetsVisible()
 {
     return SETTINGS->widgetsVisible();
+}
+
+QStringList DockPanel::widgetsOrder()
+{
+    return SETTINGS->widgetsOrder();
 }
 
 QVariantList DockPanel::cardWidgets() const

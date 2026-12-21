@@ -41,6 +41,7 @@ class DockPanel : public DS_NAMESPACE::DPanel, public QDBusContext
     Q_PROPERTY(bool fashionModeEnabled READ fashionModeEnabled NOTIFY fashionModeEnabledChanged FINAL)
     Q_PROPERTY(QString cardCurrent READ cardCurrent WRITE setCardCurrent NOTIFY cardCurrentChanged FINAL)
     Q_PROPERTY(QVariantMap widgetsVisible READ widgetsVisible NOTIFY widgetsVisibleChanged FINAL)
+    Q_PROPERTY(QStringList widgetsOrder READ widgetsOrder NOTIFY widgetsOrderChanged FINAL)
     Q_PROPERTY(QVariantList cardWidgets READ cardWidgets NOTIFY cardWidgetsChanged FINAL)
 
     Q_PROPERTY(qreal devicePixelRatio READ devicePixelRatio NOTIFY devicePixelRatioChanged FINAL)
@@ -91,6 +92,7 @@ public:
     QString cardCurrent() const;
     void setCardCurrent(const QString &cardCurrent);
     QVariantMap widgetsVisible();
+    QStringList widgetsOrder();
     QVariantList cardWidgets() const;
     Q_INVOKABLE void setCardWidgets(const QVariantList &widgets);
 
@@ -166,6 +168,7 @@ Q_SIGNALS:
     void fashionModeChanged();
     void cardCurrentChanged(const QString &cardCurrent);
     void widgetsVisibleChanged(const QVariantMap &widgetsVisible);
+    void widgetsOrderChanged(const QStringList &widgetsOrder);
     void cardWidgetsChanged();
     void indicatorStyleChanged(IndicatorStyle style);
     void showInPrimaryChanged(bool showInPrimary);

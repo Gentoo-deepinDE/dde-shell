@@ -53,6 +53,7 @@ public:
     DockItemInfos plugins();
     DockItemInfos widgets();
     void setWidgetVisible(const QString &itemKey, bool visible);
+    void setWidgetOrder(const QStringList &itemKeys);
     void ReloadPlugins();
     void callShow();
 

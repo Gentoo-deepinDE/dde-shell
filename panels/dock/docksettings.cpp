@@ -27,6 +27,7 @@ const static QString keyIndicatorStyle          = "Indicator_Style";
 const static QString keyPluginsVisible           = "Plugins_Visible";
 const static QString keyCardCurrent              = "cardCurrent";
 const static QString keyWidgetsVisible           = "Widgets_Visible";
+const static QString keyWidgetsOrder             = "Widgets_Order";
 const static QString keyShowInPrimary           = "Show_In_Primary";
 const static QString keyLocked                  = "Locked";
 const static QString keyEnableContextMenu       = "enableContextMenu";
@@ -195,6 +196,7 @@ void DockSettings::init()
         m_pluginsVisible = m_dockConfig->value(keyPluginsVisible).toMap();
         m_cardCurrent = m_dockConfig->value(keyCardCurrent).toString();
         m_widgetsVisible = m_dockConfig->value(keyWidgetsVisible).toMap();
+        m_widgetsOrder = m_dockConfig->value(keyWidgetsOrder).toStringList();
         m_showInPrimary = m_dockConfig->value(keyShowInPrimary).toBool();
         m_locked = m_dockConfig->value(keyLocked).toBool();
         m_contextMenuEnabled = m_dockConfig->value(keyEnableContextMenu, true).toBool();
@@ -235,6 +237,11 @@ void DockSettings::init()
             } else if (keyWidgetsVisible == key) {
                 auto widgetsVisible = m_dockConfig->value(keyWidgetsVisible).toMap();
                 setWidgetsVisible(widgetsVisible);
+            } else if (keyWidgetsOrder == key) {
+                auto widgetsOrder = m_dockConfig->value(keyWidgetsOrder).toStringList();
+                if (widgetsOrder == m_widgetsOrder) return;
+                m_widgetsOrder = widgetsOrder;
+                Q_EMIT widgetsOrderChanged(m_widgetsOrder);
             } else if (keyCardCurrent == key) {
                 auto cardCurrent = m_dockConfig->value(keyCardCurrent).toString();
                 if (cardCurrent == m_cardCurrent) return;
@@ -371,6 +378,23 @@ void DockSettings::setWidgetsVisible(const QVariantMap &widgetsVisible)
         m_dockConfig->setValue(keyWidgetsVisible, QVariant::fromValue(m_widgetsVisible));
     }
     Q_EMIT widgetsVisibleChanged(m_widgetsVisible);
+}
+
+QStringList DockSettings::widgetsOrder()
+{
+    return m_widgetsOrder;
+}
+
+void DockSettings::setWidgetsOrder(const QStringList &widgetsOrder)
+{
+    if (m_widgetsOrder == widgetsOrder) {
+        return;
+    }
+    m_widgetsOrder = widgetsOrder;
+    if (m_dockConfig) {
+        m_dockConfig->setValue(keyWidgetsOrder, m_widgetsOrder);
+    }
+    Q_EMIT widgetsOrderChanged(m_widgetsOrder);
 }
 
 QString DockSettings::cardCurrent() const

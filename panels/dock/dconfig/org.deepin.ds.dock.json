@@ -73,6 +73,17 @@
 			"permissions": "readwrite",
 			"visibility": "private"
 		},
+		"Widgets_Order": {
+			"value": [],
+			"serial": 0,
+			"flags": [],
+			"name": "Dock widget order",
+			"name[zh_CN]": "任务栏小组件顺序",
+			"description": "Order of dock widget plugins keyed by widget item key.",
+			"description[zh_CN]": "按小组件标识保存任务栏小组件的排列顺序。",
+			"permissions": "readwrite",
+			"visibility": "private"
+		},
 		"Show_In_Primary": {
 			"value": true,
                         "serial": 0,
