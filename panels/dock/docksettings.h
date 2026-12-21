@@ -26,6 +26,7 @@ class DockSettings : public QObject
     Q_PROPERTY(ItemAlignment itemAlignment READ itemAlignment WRITE setItemAlignment NOTIFY itemAlignmentChanged FINAL)
     Q_PROPERTY(IndicatorStyle indicatorStyle READ indicatorStyle WRITE setIndicatorStyle NOTIFY indicatorStyleChanged FINAL)
     Q_PROPERTY(QVariantMap pluginsVisible READ pluginsVisible WRITE setPluginsVisible NOTIFY pluginsVisibleChanged FINAL)
+    Q_PROPERTY(QVariantMap widgetsVisible READ widgetsVisible WRITE setWidgetsVisible NOTIFY widgetsVisibleChanged FINAL)
     Q_PROPERTY(QString cardCurrent READ cardCurrent WRITE setCardCurrent NOTIFY cardCurrentChanged FINAL)
     Q_PROPERTY(bool showInPrimary READ showInPrimary WRITE setShowInPrimary NOTIFY showInPrimaryChanged FINAL)
     Q_PROPERTY(bool locked READ locked WRITE setLocked NOTIFY lockedChanged FINAL)
@@ -41,6 +42,7 @@ public:
     ItemAlignment itemAlignment();
     IndicatorStyle indicatorStyle();
     QVariantMap pluginsVisible();
+    QVariantMap widgetsVisible();
     QString cardCurrent() const;
     bool showInPrimary() const;
     bool locked() const;
@@ -54,6 +56,7 @@ public:
     void setItemAlignment(const ItemAlignment& alignment);
     void setIndicatorStyle(const IndicatorStyle& style);
     void setPluginsVisible(const QVariantMap & pluginsVisible);
+    void setWidgetsVisible(const QVariantMap & widgetsVisible);
     void setCardCurrent(const QString &cardCurrent);
     void setShowInPrimary(bool newShowInPrimary);
     void setLocked(bool newLocked);
@@ -81,6 +84,7 @@ Q_SIGNALS:
     void itemAlignmentChanged(ItemAlignment alignment);
     void indicatorStyleChanged(IndicatorStyle style);
     void pluginsVisibleChanged(const QVariantMap &pluginsVisible);
+    void widgetsVisibleChanged(const QVariantMap &widgetsVisible);
     void cardCurrentChanged(const QString &cardCurrent);
 
     void showInPrimaryChanged(bool showInPrimary);
@@ -102,6 +106,7 @@ private:
     ItemAlignment m_alignment;
     IndicatorStyle m_style;
     QVariantMap m_pluginsVisible;
+    QVariantMap m_widgetsVisible;
     QString m_cardCurrent;
     bool m_showInPrimary;
     bool m_locked;

@@ -16,6 +16,15 @@
             <annotation value="DockItemInfos"
                         name="org.qtproject.QtDBus.QtTypeName.Out0"/>
         </method>
+        <method name="widgets">
+            <arg type="a(sssssb)" direction="out"/>
+            <annotation value="DockItemInfos"
+                        name="org.qtproject.QtDBus.QtTypeName.Out0"/>
+        </method>
+        <method name="setWidgetVisible">
+            <arg name="itemKey" type="s" direction="in"/>
+            <arg name="visible" type="b" direction="in"/>
+        </method>
         <method name="resizeDock">
             <arg name="offset" type="i" direction="in"/>
             <arg name="dragging" type="b" direction="in"/>
@@ -42,5 +51,6 @@
             <arg type="b"/>
         </signal>
         <signal name="pluginsChanged"/>
+        <signal name="widgetsChanged"/>
     </interface>
 </node>

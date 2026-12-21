@@ -208,6 +208,7 @@ bool DockPanel::init()
             Q_EMIT requestClosePopup();
     });
     connect(SETTINGS, &DockSettings::cardCurrentChanged, this, &DockPanel::cardCurrentChanged);
+    connect(SETTINGS, &DockSettings::widgetsVisibleChanged, this, &DockPanel::widgetsVisibleChanged);
 
     connect(SETTINGS, &DockSettings::dockSizeChanged, this, [this, dockDaemonAdaptor](){
         Q_EMIT dockDaemonAdaptor->WindowSizeEfficientChanged(dockSize());
@@ -424,6 +425,25 @@ QString DockPanel::cardCurrent() const
 void DockPanel::setCardCurrent(const QString &cardCurrent)
 {
     SETTINGS->setCardCurrent(cardCurrent);
+}
+
+QVariantMap DockPanel::widgetsVisible()
+{
+    return SETTINGS->widgetsVisible();
+}
+
+QVariantList DockPanel::cardWidgets() const
+{
+    return m_cardWidgets;
+}
+
+void DockPanel::setCardWidgets(const QVariantList &widgets)
+{
+    if (m_cardWidgets == widgets) {
+        return;
+    }
+    m_cardWidgets = widgets;
+    Q_EMIT cardWidgetsChanged();
 }
 
 IndicatorStyle DockPanel::indicatorStyle()

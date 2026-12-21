@@ -17,6 +17,9 @@
 #include <QDBusArgument>
 #include <QPointer>
 #include <QTimer>
+#include <QHash>
+#include <DConfig>
+#include <QHash>
 
 /** this class used for old dock api compatible
   * it will forward old dbus call to new implementation
@@ -48,6 +51,8 @@ public:
     void resizeDock(int offset, bool dragging);
     QStringList GetLoadedPlugins();
     DockItemInfos plugins();
+    DockItemInfos widgets();
+    void setWidgetVisible(const QString &itemKey, bool visible);
     void ReloadPlugins();
     void callShow();
 
@@ -85,6 +90,7 @@ public:
 Q_SIGNALS:
     void pluginVisibleChanged(const QString &pluginName, bool visible) const;
     void pluginsChanged();
+    void widgetsChanged();
 
 private:
     DockPanel* parent() const;
@@ -93,8 +99,10 @@ private:
     void updateDockPluginsVisible(const QVariantMap &pluginsVisible);
     void logInitialPluginState();
     void logCurrentVisiblePluginList(const QString &changedItemKey = QString(), bool changedVisible = true);
+    Dtk::Core::DConfig *appletConfig(const QString &pluginId);
 
     DS_NAMESPACE::DAppletProxy *m_oldDockApplet;
     QPointer<QObject> m_trayApplet;
+    QHash<QString, Dtk::Core::DConfig *> m_appletConfigs;
 };
 }

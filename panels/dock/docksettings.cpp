@@ -26,6 +26,7 @@ const static QString keyItemAlignment           = "Item_Alignment";
 const static QString keyIndicatorStyle          = "Indicator_Style";
 const static QString keyPluginsVisible           = "Plugins_Visible";
 const static QString keyCardCurrent              = "cardCurrent";
+const static QString keyWidgetsVisible           = "Widgets_Visible";
 const static QString keyShowInPrimary           = "Show_In_Primary";
 const static QString keyLocked                  = "Locked";
 const static QString keyEnableContextMenu       = "enableContextMenu";
@@ -193,6 +194,7 @@ void DockSettings::init()
         m_style = string2IndicatorStyle(m_dockConfig->value(keyIndicatorStyle).toString());
         m_pluginsVisible = m_dockConfig->value(keyPluginsVisible).toMap();
         m_cardCurrent = m_dockConfig->value(keyCardCurrent).toString();
+        m_widgetsVisible = m_dockConfig->value(keyWidgetsVisible).toMap();
         m_showInPrimary = m_dockConfig->value(keyShowInPrimary).toBool();
         m_locked = m_dockConfig->value(keyLocked).toBool();
         m_contextMenuEnabled = m_dockConfig->value(keyEnableContextMenu, true).toBool();
@@ -230,6 +232,9 @@ void DockSettings::init()
             } else if (keyPluginsVisible == key) {
                 auto pluginsVisible = m_dockConfig->value(keyPluginsVisible).toMap();
                 setPluginsVisible(pluginsVisible);
+            } else if (keyWidgetsVisible == key) {
+                auto widgetsVisible = m_dockConfig->value(keyWidgetsVisible).toMap();
+                setWidgetsVisible(widgetsVisible);
             } else if (keyCardCurrent == key) {
                 auto cardCurrent = m_dockConfig->value(keyCardCurrent).toString();
                 if (cardCurrent == m_cardCurrent) return;
@@ -349,6 +354,23 @@ void DockSettings::setPluginsVisible(const QVariantMap & pluginsVisible)
     m_pluginsVisible = pluginsVisible;
     m_dockConfig->setValue(keyPluginsVisible, QVariant::fromValue(m_pluginsVisible));
     Q_EMIT pluginsVisibleChanged(m_pluginsVisible);
+}
+
+QVariantMap DockSettings::widgetsVisible()
+{
+    return m_widgetsVisible;
+}
+
+void DockSettings::setWidgetsVisible(const QVariantMap &widgetsVisible)
+{
+    if (m_widgetsVisible == widgetsVisible) {
+        return;
+    }
+    m_widgetsVisible = widgetsVisible;
+    if (m_dockConfig) {
+        m_dockConfig->setValue(keyWidgetsVisible, QVariant::fromValue(m_widgetsVisible));
+    }
+    Q_EMIT widgetsVisibleChanged(m_widgetsVisible);
 }
 
 QString DockSettings::cardCurrent() const

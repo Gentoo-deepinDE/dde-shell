@@ -40,6 +40,8 @@ class DockPanel : public DS_NAMESPACE::DPanel, public QDBusContext
     Q_PROPERTY(bool contextMenuEnabled READ contextMenuEnabled NOTIFY contextMenuEnabledChanged FINAL)
     Q_PROPERTY(bool fashionModeEnabled READ fashionModeEnabled NOTIFY fashionModeEnabledChanged FINAL)
     Q_PROPERTY(QString cardCurrent READ cardCurrent WRITE setCardCurrent NOTIFY cardCurrentChanged FINAL)
+    Q_PROPERTY(QVariantMap widgetsVisible READ widgetsVisible NOTIFY widgetsVisibleChanged FINAL)
+    Q_PROPERTY(QVariantList cardWidgets READ cardWidgets NOTIFY cardWidgetsChanged FINAL)
 
     Q_PROPERTY(qreal devicePixelRatio READ devicePixelRatio NOTIFY devicePixelRatioChanged FINAL)
 
@@ -88,6 +90,9 @@ public:
     // order than before.
     QString cardCurrent() const;
     void setCardCurrent(const QString &cardCurrent);
+    QVariantMap widgetsVisible();
+    QVariantList cardWidgets() const;
+    Q_INVOKABLE void setCardWidgets(const QVariantList &widgets);
 
     IndicatorStyle indicatorStyle();
     void setIndicatorStyle(const IndicatorStyle& style);
@@ -160,6 +165,8 @@ Q_SIGNALS:
     void itemAlignmentChanged(ItemAlignment alignment);
     void fashionModeChanged();
     void cardCurrentChanged(const QString &cardCurrent);
+    void widgetsVisibleChanged(const QVariantMap &widgetsVisible);
+    void cardWidgetsChanged();
     void indicatorStyleChanged(IndicatorStyle style);
     void showInPrimaryChanged(bool showInPrimary);
     void dockScreenChanged(QScreen *screen);
@@ -194,6 +201,7 @@ private:
     bool m_launcherShown;
     bool m_contextDragging;
     bool m_isResizing;
+    QVariantList m_cardWidgets;
     QRect m_frontendWindowRect;
 };
 

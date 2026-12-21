@@ -10,6 +10,13 @@
 
 #include <QObject>
 #include <QJsonObject>
+#include <QJsonDocument>
+#include <QJsonParseError>
+#include <QDir>
+#include <QFile>
+#include <QLocale>
+#include <QSet>
+#include <DConfig>
 
 #ifdef HAVE_DDE_API_EVENTLOGGER
 #include <dde-api/eventlogger.hpp>
@@ -54,6 +61,8 @@ DockDBusProxy::DockDBusProxy(DockPanel* parent)
         auto pluginsVisible = DockSettings::instance()->pluginsVisible();
         updateDockPluginsVisible(pluginsVisible);
     });
+    connect(parent, &DockPanel::cardWidgetsChanged, this, &DockDBusProxy::widgetsChanged);
+    connect(DockSettings::instance(), &DockSettings::widgetsVisibleChanged, this, &DockDBusProxy::widgetsChanged);
 
     for (auto *dockApplet : dockApplets(parent)) {
         connect(dockApplet, &DS_NAMESPACE::DAppletDock::supportedChanged, this, [this]() {
@@ -255,6 +264,129 @@ QStringList DockDBusProxy::GetLoadedPlugins()
 {
     // TODO: implement this function
     return QStringList();
+}
+
+static QString localizedPluginName(const QJsonObject &plugin)
+{
+    const QString locale = QLocale::system().name();
+    const QString language = locale.section(QLatin1Char('_'), 0, 0);
+    const QStringList candidates = {
+        QStringLiteral("Name[%1]").arg(locale),
+        QStringLiteral("Name[%1]").arg(language),
+        QStringLiteral("Name[zh_CN]"),
+        QStringLiteral("Name"),
+    };
+    for (const QString &key : candidates) {
+        const QString value = plugin.value(key).toString().trimmed();
+        if (!value.isEmpty()) {
+            return value;
+        }
+    }
+    return {};
+}
+
+Dtk::Core::DConfig *DockDBusProxy::appletConfig(const QString &pluginId)
+{
+    auto it = m_appletConfigs.constFind(pluginId);
+    if (it != m_appletConfigs.constEnd()) {
+        return it.value();
+    }
+    auto *config = Dtk::Core::DConfig::create(QStringLiteral("org.deepin.dde.shell"),
+                                              QStringLiteral("org.deepin.dde.shell"),
+                                              QLatin1Char('/') + pluginId,
+                                              this);
+    m_appletConfigs.insert(pluginId, config);
+    if (config && config->isValid()) {
+        connect(config, &Dtk::Core::DConfig::valueChanged, this, [this](const QString &key) {
+            if (key == QLatin1String("enable")) {
+                Q_EMIT widgetsChanged();
+            }
+        });
+    }
+    return config;
+}
+
+DockItemInfos DockDBusProxy::widgets()
+{
+    DockItemInfos infos;
+    QSet<QString> seen;
+
+    // Dock widget applets are DDE Shell child applets of the dock that carry
+    // plugin metadata naming them for users. Their enabled state is the shared
+    // per-applet DConfig switch.
+    QDir pluginRoot(QStringLiteral("/usr/share/dde-shell"));
+    const QStringList pluginDirs = pluginRoot.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QString &dirName : pluginDirs) {
+        QFile metadataFile(pluginRoot.filePath(dirName + QStringLiteral("/metadata.json")));
+        if (!metadataFile.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        QJsonParseError error;
+        const QJsonDocument document = QJsonDocument::fromJson(metadataFile.readAll(), &error);
+        if (error.error != QJsonParseError::NoError || !document.isObject()) {
+            continue;
+        }
+        const QJsonObject plugin = document.object().value(QStringLiteral("Plugin")).toObject();
+        if (plugin.value(QStringLiteral("Parent")).toString() != QLatin1String("org.deepin.ds.dock")) {
+            continue;
+        }
+        const QString displayName = localizedPluginName(plugin);
+        const QString pluginId = plugin.value(QStringLiteral("Id")).toString().trimmed();
+        if (displayName.isEmpty() || pluginId.isEmpty() || seen.contains(QStringLiteral("applet:") + pluginId)) {
+            continue;
+        }
+        DockItemInfo info;
+        info.name = pluginId;
+        info.displayName = displayName;
+        info.itemKey = QStringLiteral("applet:") + pluginId;
+        info.settingKey = QStringLiteral("applet");
+        info.dccIcon.clear();
+        auto *config = appletConfig(pluginId);
+        info.visible = !config || !config->isValid() || config->value(QStringLiteral("enable"), true).toBool();
+        seen.insert(info.itemKey);
+        infos.append(info);
+    }
+
+    // Card widgets are tray plugins exposing a card surface to the dock
+    // compositor. DockPanel receives their descriptors from CardLeftDockArea.
+    const QVariantMap widgetsVisible = DockSettings::instance()->widgetsVisible();
+    for (const QVariant &value : parent()->cardWidgets()) {
+        const QVariantMap card = value.toMap();
+        const QString itemKey = card.value(QStringLiteral("itemKey")).toString().trimmed();
+        if (itemKey.isEmpty() || seen.contains(itemKey)) {
+            continue;
+        }
+        DockItemInfo info;
+        info.name = card.value(QStringLiteral("pluginId")).toString();
+        info.displayName = card.value(QStringLiteral("displayName")).toString().trimmed();
+        if (info.displayName.isEmpty()) {
+            info.displayName = info.name;
+        }
+        info.itemKey = itemKey;
+        info.settingKey = QStringLiteral("card");
+        info.dccIcon = card.value(QStringLiteral("dccIcon")).toString();
+        info.visible = widgetsVisible.value(itemKey, true).toBool();
+        seen.insert(itemKey);
+        infos.append(info);
+    }
+
+    return infos;
+}
+
+void DockDBusProxy::setWidgetVisible(const QString &itemKey, bool visible)
+{
+    if (itemKey.startsWith(QLatin1String("applet:"))) {
+        const QString pluginId = itemKey.mid(QStringLiteral("applet:").size());
+        if (auto *config = appletConfig(pluginId); config && config->isValid()) {
+            config->setValue(QStringLiteral("enable"), visible);
+        }
+        Q_EMIT widgetsChanged();
+        return;
+    }
+
+    QVariantMap widgetsVisible = DockSettings::instance()->widgetsVisible();
+    widgetsVisible.insert(itemKey, visible);
+    DockSettings::instance()->setWidgetsVisible(widgetsVisible);
 }
 
 DockItemInfos DockDBusProxy::plugins()
