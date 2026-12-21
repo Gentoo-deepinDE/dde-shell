@@ -33,6 +33,8 @@ AppletDockItem {
     readonly property real effectiveHovered: rootHoverHandler.hovered
     property bool modelChanging: false
     readonly property int sourceCount: DockCompositor.cardPluginSurfaces.count
+    property int surfacesRevision: 0
+    property var widgetApplets: Panel.widgetApplets || []
 
     visible: shouldVisible
     implicitWidth: columnLayout ? cardWidth : Math.max(1, itemsLayout.implicitWidth)
@@ -93,8 +95,32 @@ AppletDockItem {
         return index >= 0 ? index : Number.MAX_VALUE
     }
 
+    function findAppletItem(itemKey) {
+        const applets = widgetApplets
+        if (sourceCount < 0)
+            return null
+        for (let i = 0; i < applets.length; ++i) {
+            const entry = applets[i]
+            if (entry && entry.key === itemKey)
+                return entry.item || null
+        }
+        return null
+    }
+
+    function findCardSurface(itemKey) {
+        if (surfacesRevision < 0 || sourceCount < 0)
+            return null
+        const source = DockCompositor.cardPluginSurfaces
+        for (let i = 0; i < source.count; ++i) {
+            const surface = source.get(i).shellSurface
+            if (surface && surface.itemKey === itemKey)
+                return surface
+        }
+        return null
+    }
+
     function visibleWidgetApplets() {
-        const applets = Panel.widgetApplets || []
+        const applets = widgetApplets
         const result = []
         for (let i = 0; i < applets.length; ++i) {
             const entry = applets[i]
@@ -199,18 +225,10 @@ AppletDockItem {
             if (current < 0) {
                 sortedWidgets.insert(target, {
                     itemKey: want.itemKey,
-                    kind: want.kind,
-                    shellSurface: want.shellSurface,
-                    appletItem: want.appletItem
+                    kind: want.kind
                 })
-            } else {
-                if (current !== target)
-                    sortedWidgets.move(current, target, 1)
-                const item = sortedWidgets.get(target)
-                if (want.shellSurface && item.shellSurface !== want.shellSurface)
-                    sortedWidgets.setProperty(target, "shellSurface", want.shellSurface)
-                if (want.appletItem && item.appletItem !== want.appletItem)
-                    sortedWidgets.setProperty(target, "appletItem", want.appletItem)
+            } else if (current !== target) {
+                sortedWidgets.move(current, target, 1)
             }
         }
 
@@ -223,8 +241,8 @@ AppletDockItem {
         const surfaceId = `${surface.pluginId}::${surface.itemKey}`
         for (let i = 0; i < sortedWidgets.count; ++i) {
             const item = sortedWidgets.get(i)
-            const card = item.shellSurface
-            if (item.kind === "card" && card && `${card.pluginId}::${card.itemKey}` === surfaceId)
+            const card = item.kind === "card" ? findCardSurface(item.itemKey) : null
+            if (card && `${card.pluginId}::${card.itemKey}` === surfaceId)
                 return true
         }
         return false
@@ -255,6 +273,7 @@ AppletDockItem {
     Connections {
         target: DockCompositor
         function onPluginSurfacesUpdated() {
+            root.surfacesRevision++
             root.updateCardWidgets()
             root.modelChanging = true
             syncTimer.restart()
@@ -313,8 +332,8 @@ AppletDockItem {
                 id: widgetHost
 
                 readonly property bool isCard: model.kind === "card"
-                readonly property var plugin: model.shellSurface
-                readonly property var appletItem: model.appletItem
+                readonly property var plugin: isCard ? root.findCardSurface(model.itemKey) : null
+                readonly property var appletItem: isCard ? null : root.findAppletItem(model.itemKey)
                 readonly property point windowPosition: {
                     let item = widgetHost
                     let x = 0, y = 0
