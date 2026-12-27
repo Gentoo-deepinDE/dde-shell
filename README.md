@@ -3,7 +3,7 @@
 Shared, build-ready source snapshot for the DDE 6.3 desktop.
 
 Upstream project: https://github.com/linuxdeepin/dde-shell
-6.3.1 base: https://github.com/Fedora-Remix-DDE/dde-shell (commit bc45065fbc44f42275f02ec1077b50af0dce99ac)
+6.3.2 base: https://github.com/linuxdeepin/dde-shell (tag 6.3.2) + Fedora/overlay fixes
 
 This repository is **not** the upstream project page.  It exists so the same
 source tree can be consumed by both targets of this project: the Gentoo
